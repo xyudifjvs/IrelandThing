@@ -20,6 +20,24 @@ export function dueDateParts(date: string | null | undefined) {
   };
 }
 
+export function dueInDays(
+  date: string | null | undefined,
+  now: Date,
+  timeZone: string | null,
+) {
+  if (!date) return null;
+  const today = localWallTime(
+    now.toISOString(),
+    timeZone || "America/New_York",
+  )?.slice(0, 10);
+  if (!today) return null;
+  const days = Math.round(
+    (Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) /
+      86_400_000,
+  );
+  return Number.isFinite(days) ? days : null;
+}
+
 export function dueStatus(
   date: string | null | undefined,
   done: boolean,
@@ -27,17 +45,8 @@ export function dueStatus(
   timeZone: string | null,
 ) {
   if (done) return "Done";
-  if (!date) return "";
-  const today = localWallTime(
-    now.toISOString(),
-    timeZone || "America/New_York",
-  )?.slice(0, 10);
-  if (!today) return "";
-  const days = Math.round(
-    (Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) /
-      86_400_000,
-  );
-  if (!Number.isFinite(days)) return "";
+  const days = dueInDays(date, now, timeZone);
+  if (days === null) return "";
   if (!days) return "Today";
   const count = Math.abs(days),
     unit = count === 1 ? "day" : "days";

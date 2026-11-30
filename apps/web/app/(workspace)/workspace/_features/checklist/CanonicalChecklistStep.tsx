@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { mutate } from "../../_components/data";
 import type { TransactionAction } from "../../_components/transaction-controls";
 import type { DateEditorDraft } from "./ChecklistDateEditor";
@@ -15,7 +15,7 @@ import {
   type ChecklistTaskRecord,
 } from "./canonical-checklist-model";
 import s from "./canonical-checklist.module.css";
-import { dueDateParts, dueStatus } from "./checklist-presentation";
+import { dueDateParts, dueInDays, dueStatus } from "./checklist-presentation";
 import {
   checklistMoney,
   checklistWording,
@@ -52,13 +52,34 @@ export function CanonicalChecklistStep({
   now: Date;
 }) {
   const [editor, setEditor] = useState<StepEditorKind | null>(null);
-  const menu = useRef<HTMLDetailsElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const menuTrigger = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
   function closeMenu(action: () => void) {
-    if (menu.current) {
-      menu.current.open = false;
-      menu.current.querySelector("summary")?.focus();
-    }
+    menu.current?.hidePopover();
+    menuTrigger.current?.focus();
     action();
+  }
+  function toggleMenu() {
+    const popup = menu.current,
+      trigger = menuTrigger.current;
+    if (!popup || !trigger) return;
+    if (popup.matches(":popover-open")) return closeMenu(() => {});
+    popup.showPopover();
+    const anchor = trigger.getBoundingClientRect();
+    const size = popup.getBoundingClientRect();
+    setMenuPosition({
+      left: Math.max(
+        8,
+        Math.min(anchor.right - size.width, window.innerWidth - size.width - 8),
+      ),
+      top:
+        anchor.bottom + size.height + 4 <= window.innerHeight - 8
+          ? anchor.bottom + 4
+          : Math.max(8, anchor.top - size.height - 4),
+    });
   }
   function openEditor(kind: StepEditorKind) {
     closeMenu(() => setEditor(kind));
@@ -69,6 +90,8 @@ export function CanonicalChecklistStep({
   const actual = actualDateValue(task);
   const dateParts = dueDateParts(task.dueDate);
   const statusLabel = dueStatus(task.dueDate, done, now, timeZone);
+  const daysAway = dueInDays(task.dueDate, now, timeZone);
+  const urgent = !done && !skipped && daysAway !== null && daysAway <= 5;
   const dueTime =
     due?.instant && timeZone
       ? new Intl.DateTimeFormat("en-US", {
@@ -114,6 +137,33 @@ export function CanonicalChecklistStep({
       ? wording
       : "";
 
+  const scheduleText = task.details?.scheduled
+    ? [
+        "Scheduled",
+        scheduledAt
+          ? scheduledAppointment(scheduledAt, timeZone || "America/New_York")
+          : "Details to come",
+        task.details.appointmentPlace,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : "";
+  const detailText = skipped
+    ? ""
+    : [
+        task.dateCapable && shownWording,
+        moneyStep && moneyLine,
+        dueTime && `Due at ${dueTime}`,
+        !moneyStep && rule,
+        note,
+        scheduleText,
+        isHoaDelivery &&
+          actual &&
+          `Delivered · ${displayDate(actual, timeZone)}`,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+
   function updateStatus(status: string) {
     void act(task.id, async () => {
       await mutate(
@@ -134,92 +184,77 @@ export function CanonicalChecklistStep({
   }
 
   return (
-    <li
-      className={s.step}
-      data-status={skipped ? "not-needed" : done ? "complete" : "open"}
-    >
-      <div className={s.stepLine}>
-        {skipped ? (
-          <span className={s.skippedCheck} aria-hidden="true" />
-        ) : (
-          <input
-            type="checkbox"
-            aria-label={`Mark ${task.title} complete`}
-            checked={done}
-            disabled={!mayEdit}
-            onChange={(event) => {
-              updateStatus(event.target.checked ? "completed" : "pending");
-            }}
-          />
-        )}
-        {!skipped && task.dateCapable && (
-          <div className={s.dateSlot}>
-            {(() => {
-              const contents = dateParts ? (
-                <>
-                  <span className={s.dateMonth}>{dateParts.month}</span>
-                  <span className={s.dateDay}>{dateParts.day}</span>
-                  <span className={s.dateWeekday}>{dateParts.weekday}</span>
-                </>
-              ) : (
-                <span className={s.emptyDate}>
-                  {done || readOnly ? "No due date" : "Add due date"}
-                </span>
-              );
-              const label = `${task.title}: ${due ? `${displayDate(due, timeZone)} (${due.date})` : "No due date"}`;
-              return done || readOnly ? (
-                <span className={s.dateBox} aria-label={label} title={label}>
-                  {contents}
-                </span>
-              ) : (
-                <button
-                  className={s.dateBox}
-                  type="button"
-                  disabled={!mayEdit}
-                  aria-label={`Edit due date for ${task.title}`}
-                  title={label}
-                  onClick={() =>
-                    editDate({
-                      kind: "set",
-                      target: { kind: "step", key: task.stepKey },
-                      value: due,
-                    })
-                  }
-                >
-                  {contents}
-                </button>
-              );
-            })()}
-          </div>
-        )}
-        <div className={s.stepBody}>
-          <div className={s.titleLine}>
-            <strong className={s.stepTitle}>{task.title}</strong>
-            {!skipped && task.dateCapable && shownWording && (
-              <span>{shownWording}</span>
-            )}
-            {skipped && <span className={s.tag}>Not needed</span>}
-          </div>
-          {!skipped && moneyStep && moneyLine && (
-            <p className={s.subline}>{moneyLine}</p>
+    <>
+      <tr
+        className={s.step}
+        data-status={skipped ? "not-needed" : done ? "complete" : "open"}
+      >
+        <td className={s.checkCell}>
+          {skipped ? (
+            <span className={s.skippedCheck} aria-hidden="true" />
+          ) : (
+            <input
+              className={s.completionCheck}
+              type="checkbox"
+              aria-label={`Mark ${task.title} complete`}
+              checked={done}
+              disabled={!mayEdit}
+              onChange={(event) =>
+                updateStatus(event.target.checked ? "completed" : "pending")
+              }
+            />
           )}
-          {!skipped && dueTime && <p className={s.subline}>Due at {dueTime}</p>}
-          {!skipped && !moneyStep && rule && (
-            <p className={s.subline}>{rule}</p>
-          )}
-          {!skipped && note && <p className={s.note}>{note}</p>}
-          {!skipped && task.details?.scheduled && (
-            <p className={s.subline}>
-              Scheduled ·{" "}
-              {scheduledAt
-                ? scheduledAppointment(
-                    scheduledAt,
-                    timeZone || "America/New_York",
-                  )
-                : "Details to come"}
-              {task.details.appointmentPlace &&
-                ` · ${task.details.appointmentPlace}`}
-              {!readOnly && (
+        </td>
+        <td className={s.dueCell}>
+          {(() => {
+            const contents = dateParts ? (
+              <>
+                <span className={s.dateValue}>
+                  {dateParts.month[0] + dateParts.month.slice(1).toLowerCase()}{" "}
+                  {dateParts.day}
+                </span>{" "}
+                <span className={s.dateWeekday}>{dateParts.weekday}</span>
+              </>
+            ) : (
+              <span className={s.emptyDate}>—</span>
+            );
+            const label = `${task.title}: ${due ? `${displayDate(due, timeZone)} (${due.date})` : "No due date"}`;
+            return !skipped && task.dateCapable && !done && !readOnly ? (
+              <button
+                className={s.dueDate}
+                type="button"
+                disabled={!mayEdit}
+                aria-label={`Edit due date for ${task.title}`}
+                title={label}
+                onClick={() =>
+                  editDate({
+                    kind: "set",
+                    target: { kind: "step", key: task.stepKey },
+                    value: due,
+                  })
+                }
+              >
+                {contents}
+              </button>
+            ) : (
+              <span className={s.dueDate} aria-label={label} title={label}>
+                {contents}
+              </span>
+            );
+          })()}
+        </td>
+        <td className={s.stepCell}>
+          <strong className={s.stepTitle} title={task.title}>
+            {task.title}
+          </strong>
+        </td>
+        <td className={s.detailsCell}>
+          <div className={s.detailsContent}>
+            <span className={s.detailsText} title={detailText || undefined}>
+              {detailText}
+            </span>
+            <div className={s.detailsActions}>
+              {!skipped && task.details?.scheduled && !readOnly && (
                 <button
                   className={s.textButton}
                   type="button"
@@ -229,12 +264,7 @@ export function CanonicalChecklistStep({
                   {scheduledAt ? "Edit appointment" : "Schedule"}
                 </button>
               )}
-            </p>
-          )}
-          {!skipped && isHoaDelivery && (actual || done) && (
-            <p className={s.subline}>
-              {actual && <>Delivered · {displayDate(actual, timeZone)}</>}
-              {!readOnly && (
+              {!skipped && isHoaDelivery && (actual || done) && !readOnly && (
                 <button
                   className={s.textButton}
                   type="button"
@@ -244,33 +274,50 @@ export function CanonicalChecklistStep({
                   {actual ? "Edit delivery date" : "Add delivery date"}
                 </button>
               )}
-            </p>
-          )}
-        </div>
-        <div className={s.stepActions}>
-          {skipped && !readOnly && (
-            <button
-              className={s.textButton}
-              type="button"
-              disabled={!mayEdit}
-              onClick={() => updateStatus("pending")}
-            >
-              Needed after all
-            </button>
-          )}
-          {!skipped && statusLabel && (
-            <span className={s.duePill}>{statusLabel}</span>
-          )}
+              {skipped && !readOnly && (
+                <button
+                  className={s.textButton}
+                  type="button"
+                  disabled={!mayEdit}
+                  onClick={() => updateStatus("pending")}
+                >
+                  Needed after all
+                </button>
+              )}
+            </div>
+          </div>
+        </td>
+        <td className={s.statusCell}>
+          {urgent && <span className={s.statusDot} aria-hidden="true" />}
+          <span className={done || skipped ? s.quietStatus : undefined}>
+            {skipped ? "Not needed" : statusLabel}
+          </span>
+        </td>
+        <td className={s.menuCell}>
           {!readOnly && (
-            <details
-              ref={menu}
-              className={s.menu}
-              onKeyDown={(event) => {
-                if (event.key === "Escape") closeMenu(() => {});
-              }}
-            >
-              <summary aria-label={`Actions for ${task.title}`}>⋯</summary>
-              <div className={s.menuActions}>
+            <>
+              <button
+                ref={menuTrigger}
+                className={s.menuTrigger}
+                type="button"
+                aria-label={`Actions for ${task.title}`}
+                aria-expanded={menuOpen}
+                aria-controls={menuId}
+                onClick={toggleMenu}
+              >
+                ⋯
+              </button>
+              <div
+                ref={menu}
+                id={menuId}
+                popover="auto"
+                className={s.menuActions}
+                style={menuPosition}
+                onToggle={(event) => setMenuOpen(event.newState === "open")}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") closeMenu(() => {});
+                }}
+              >
                 <button
                   type="button"
                   disabled={!mayEdit}
@@ -353,23 +400,31 @@ export function CanonicalChecklistStep({
                   </button>
                 )}
               </div>
-            </details>
+            </>
           )}
-        </div>
-      </div>
+        </td>
+      </tr>
       {editor && !readOnly && (
-        <ChecklistStepEditor
-          key={editor}
-          kind={editor}
-          task={task}
-          matterId={matterId}
-          timeZone={timeZone}
-          busy={busy}
-          act={act}
-          onClose={() => setEditor(null)}
-        />
+        <tr className={s.auxiliaryRow}>
+          <td colSpan={6}>
+            <ChecklistStepEditor
+              key={editor}
+              kind={editor}
+              task={task}
+              matterId={matterId}
+              timeZone={timeZone}
+              busy={busy}
+              act={act}
+              onClose={() => setEditor(null)}
+            />
+          </td>
+        </tr>
       )}
-      {afterStep}
-    </li>
+      {afterStep && (
+        <tr className={s.auxiliaryRow}>
+          <td colSpan={6}>{afterStep}</td>
+        </tr>
+      )}
+    </>
   );
 }

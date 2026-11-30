@@ -1,6 +1,7 @@
 .workspace {
   min-width: 0;
   overflow-wrap: anywhere;
+  container: transaction-file / inline-size;
 }
 
 .header {
@@ -112,6 +113,16 @@
   gap: 20px;
 }
 
+.checklistColumns {
+  grid-template-columns: minmax(1034px, 1fr) minmax(255px, 0.28fr);
+}
+
+@container transaction-file (max-width: 1320px) {
+  .columns.checklistColumns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .content,
 .sidebar {
   min-width: 0;
@@ -166,6 +177,7 @@
 }
 
 .share,
+.detailsCard,
 .savedPeople,
 .fileActions,
 .businessForm {
@@ -176,10 +188,23 @@
 }
 
 .share summary,
+.detailsCard summary,
 .savedPeople summary {
   cursor: pointer;
   font-size: var(--weatherly-type-small);
   font-weight: 650;
+}
+
+.filledCount {
+  float: right;
+  margin-inline-start: 12px;
+  color: var(--weatherly-color-secondary);
+  font-size: var(--weatherly-type-small);
+  font-weight: 400;
+}
+
+.detailsBody {
+  margin-top: 12px;
 }
 
 .share > section {

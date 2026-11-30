@@ -15,6 +15,50 @@ import {
 } from "./canonical-checklist-model";
 import s from "./canonical-checklist.module.css";
 
+function ChecklistTable({
+  children,
+  label,
+}: {
+  children: ReactNode;
+  label: string;
+}) {
+  return (
+    <div
+      className={s.tableScroll}
+      role="region"
+      aria-label={label}
+      tabIndex={0}
+    >
+      <table className={s.table} aria-label={label}>
+        <colgroup>
+          <col className={s.checkColumn} />
+          <col className={s.dueColumn} />
+          <col className={s.stepColumn} />
+          <col />
+          <col className={s.statusColumn} />
+          <col className={s.menuColumn} />
+        </colgroup>
+        <thead>
+          <tr>
+            <th scope="col">
+              <span className={s.srOnly}>Complete</span>
+            </th>
+            {["Due", "Step", "Details", "Status"].map((heading) => (
+              <th scope="col" key={heading}>
+                <span className={s.columnHeader}>{heading}</span>
+              </th>
+            ))}
+            <th scope="col">
+              <span className={s.srOnly}>Actions</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>{children}</tbody>
+      </table>
+    </div>
+  );
+}
+
 export function CanonicalChecklistPanel({
   matter,
   busy,
@@ -182,11 +226,11 @@ export function CanonicalChecklistPanel({
           onClose={() => setDateDraft(null)}
         />
       )}
-      <ol className={s.steps}>
+      <ChecklistTable label="Transaction checklist steps">
         {tasks
           .filter((task) => task.status !== "not_applicable")
           .map(renderTask)}
-      </ol>
+      </ChecklistTable>
       {!readOnly &&
         (adding ? (
           <form className={s.editor} onSubmit={addStep}>
@@ -232,11 +276,11 @@ export function CanonicalChecklistPanel({
       {skipped > 0 && (
         <details className={s.notNeeded}>
           <summary>{skipped} not needed</summary>
-          <ol className={s.steps}>
+          <ChecklistTable label="Not-needed checklist steps">
             {tasks
               .filter((task) => task.status === "not_applicable")
               .map(renderTask)}
-          </ol>
+          </ChecklistTable>
         </details>
       )}
     </section>

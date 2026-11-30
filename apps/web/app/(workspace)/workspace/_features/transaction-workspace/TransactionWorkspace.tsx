@@ -17,6 +17,7 @@ import { TransactionIntake } from "../creation/TransactionIntake";
 import type { Review } from "../creation/review-model";
 import { FileDocumentsPanel } from "../documents/FileDocumentsPanel";
 import { FileEmailWorkspace } from "../emails/FileEmailWorkspace";
+import { hasVersionedChecklist } from "../checklist/canonical-checklist-model";
 import { FileChecklist } from "./FileChecklist";
 import { FileHeader } from "./FileHeader";
 import { FileSidebar } from "./FileSidebar";
@@ -242,7 +243,9 @@ function FileWorkspace({ id, actorId }: { id: string; actorId: string }) {
       ) : (
         <>
           <FileNavigation tab={tab} select={select} />
-          <div className={styles.columns}>
+          <div
+            className={`${styles.columns} ${tab === "checklist" && hasVersionedChecklist(file) ? styles.checklistColumns : ""}`}
+          >
             <div className={styles.content}>
               {fileTabs.map(({ id: panel }) => (
                 <div

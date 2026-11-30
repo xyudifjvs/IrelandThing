@@ -3,8 +3,8 @@
   border: 1px solid var(--line);
   border-radius: 0.75rem;
   background: var(--paper);
+  min-inline-size: 0;
 }
-
 .heading,
 .acceptance {
   display: flex;
@@ -12,139 +12,279 @@
   justify-content: space-between;
   gap: 0.75rem;
 }
-
 .heading h2,
 .heading p,
-.subline,
-.note,
 .editor p {
   margin: 0;
 }
-
-.heading p,
-.subline {
+.heading p {
   color: var(--muted);
   font-size: 0.88rem;
 }
-
 .acceptance {
   align-items: center;
   margin-top: 0.75rem;
   padding: 0.5rem 0;
 }
-
 .check,
-.actions,
-.stepActions {
+.actions {
   display: flex;
   align-items: center;
   gap: 0.45rem;
 }
-
-.actions,
-.stepActions {
+.actions {
   flex-wrap: wrap;
 }
 
-.steps {
-  padding: 0;
+.tableScroll {
+  position: relative;
+  max-inline-size: 100%;
+  overflow-x: auto;
   margin: 0.5rem 0 0.85rem;
-  list-style: none;
+  overscroll-behavior-inline: contain;
 }
-
+.table {
+  width: 100%;
+  min-width: 1000px;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.checkColumn {
+  width: 30px;
+}
+.dueColumn {
+  width: 130px;
+}
+.stepColumn {
+  width: 300px;
+}
+.statusColumn {
+  width: 130px;
+}
+.menuColumn {
+  width: 36px;
+}
+.table th {
+  padding: 0 4px 8px;
+}
+.columnHeader {
+  display: block;
+  width: 100%;
+  padding: 8px 6px;
+  border: 1px solid #ddd4c7;
+  border-radius: 6px;
+  background: #fdfbf6;
+  color: #4e3b2a;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-align: center;
+}
 .step {
-  padding: 0.8rem 0;
-  border-top: 1px solid var(--line);
+  height: 40px;
+  background: #fff;
 }
-
-.stepLine > input,
+.step:nth-child(even of .step) {
+  background: #fbfaf7;
+}
+.step > td {
+  padding: 6px 4px;
+  vertical-align: middle;
+  border-bottom: 1px solid #efe9e0;
+}
+.step .checkCell {
+  text-align: center;
+}
+.completionCheck,
 .skippedCheck {
-  margin: 1.25rem 0 0;
-  inline-size: 1rem;
-  block-size: 1rem;
+  display: inline-grid;
+  inline-size: 16px;
+  block-size: 16px;
+  margin: 0;
+  border: 1px solid #8c8379;
+  border-radius: 2px;
+  vertical-align: middle;
+}
+.completionCheck {
+  appearance: none;
+  place-content: center;
+  background: #fff;
+  cursor: pointer;
+}
+.completionCheck:checked {
+  background: #1e1c1a;
+  border-color: #1e1c1a;
+}
+.completionCheck:checked::after {
+  content: "";
+  width: 8px;
+  height: 4px;
+  margin-top: -2px;
+  border-left: 2px solid #fff;
+  border-bottom: 2px solid #fff;
+  transform: rotate(-45deg);
+}
+.completionCheck:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.skippedCheck {
+  border-style: dashed;
+}
+.dueDate {
+  display: inline-block;
+  padding: 3px 0;
+  border: 0;
+  background: none;
+  color: #1e1c1a;
+  font: inherit;
+  white-space: nowrap;
+  font-variant-numeric: lining-nums;
+  font-feature-settings: "lnum";
+}
+button.dueDate:hover:not(:disabled) {
+  text-decoration: underline;
+}
+.dateValue {
+  font-weight: 600;
+}
+.dateWeekday,
+.emptyDate,
+.quietStatus {
+  color: #8c8379;
+}
+.dateWeekday {
+  font-size: 12px;
+}
+.stepCell,
+.statusCell {
+  white-space: nowrap;
+}
+.stepCell {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stepTitle {
+  font-weight: 600;
+}
+.detailsCell {
+  min-width: 0;
+  color: #4e3b2a;
+  font-size: 12px;
+}
+.detailsContent {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.detailsText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.detailsActions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   flex: none;
+  white-space: nowrap;
 }
-
-.skippedCheck {
-  border: 1px dashed var(--muted);
-  border-radius: 0.15rem;
+.detailsActions:empty {
+  display: none;
 }
-
-.stepBody {
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
+.statusCell {
+  font-size: 12px;
 }
-
-.step[data-status="complete"] .stepTitle {
-  text-decoration: line-through;
+.statusDot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #1e1c1a;
+  vertical-align: baseline;
 }
-
-.step[data-status="not-needed"] .stepTitle {
-  color: var(--muted);
+.step[data-status="complete"] :is(.dueCell, .stepCell, .detailsCell) {
+  opacity: 0.55;
 }
-
-.tag {
-  margin-inline-start: 0.5rem;
-  padding: 0.08rem 0.4rem;
-  border-radius: 1rem;
-  background: var(--bg);
-  color: var(--muted);
-  font-size: 0.78rem;
+.step[data-status="not-needed"] .stepCell {
+  color: #8c8379;
 }
-
-.note {
-  white-space: pre-wrap;
+.auxiliaryRow > td {
+  padding: 0;
 }
 
 .textButton,
-.menu summary {
+.menuTrigger {
   border: 0;
   padding: 0.25rem 0.35rem;
   background: transparent;
   color: var(--accent);
+  font: inherit;
 }
-
 .textButton:hover {
   text-decoration: underline;
 }
-
-.dateButton,
-.actions button,
-.menuActions button {
-  padding: 0.3rem 0.55rem;
-  border: 1px solid var(--line);
-  border-radius: 0.3rem;
-  background: var(--paper);
+.detailsActions .textButton {
+  padding-inline: 0;
+  color: #4e3b2a;
 }
-
-.menu {
-  position: relative;
-}
-
-.menu summary {
+.menuTrigger {
   cursor: pointer;
-  list-style: none;
-  min-inline-size: 2rem;
+  min-inline-size: 26px;
   text-align: center;
   font-size: 1.25rem;
   line-height: 1;
 }
-
 .menuActions {
-  position: absolute;
-  inset-inline-end: 0;
-  z-index: 5;
+  position: fixed;
+  inset: auto;
+  margin: 0;
   display: grid;
   gap: 0.25rem;
   min-inline-size: 13rem;
   max-inline-size: min(19rem, 80vw);
+  max-block-size: calc(100dvh - 16px);
+  overflow-y: auto;
   box-shadow: 0 8px 24px #1e1c1a18;
   padding: 0.4rem;
   border: 1px solid var(--line);
   border-radius: 0.4rem;
   background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+.menuActions:not(:popover-open) {
+  display: none;
+}
+.menuActions::backdrop {
+  background: transparent;
+}
+.menuActions button {
+  padding: 0.3rem 0.55rem;
+  border: 0;
+  border-radius: 0.3rem;
+  text-align: start;
+  background: transparent;
+  font: inherit;
+}
+.menuActions button:hover:not(:disabled) {
+  background: #f2ede7;
 }
 
+.dateButton,
+.actions button {
+  padding: 0.3rem 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 0.3rem;
+  background: var(--paper);
+}
 .editor {
   display: grid;
   gap: 0.55rem;
@@ -154,12 +294,10 @@
   border-radius: 0.5rem;
   background: var(--bg);
 }
-
 .editor label:not(.check) {
   display: grid;
   gap: 0.2rem;
 }
-
 .editor input:not([type="checkbox"]),
 .editor textarea,
 .editor select {
@@ -169,108 +307,14 @@
   border-radius: 0.3rem;
   background: var(--paper);
 }
-
 .fields {
   display: grid;
   gap: 0.5rem;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
 }
-
 .moves {
   padding-inline-start: 1.25rem;
   margin: 0;
-}
-
-.stepLine {
-  display: grid;
-  grid-template-columns: 1rem 3.6rem minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.85rem;
-}
-.stepLine > input,
-.skippedCheck {
-  align-self: center;
-  margin: 0;
-}
-.stepBody {
-  grid-column: 3;
-}
-.stepActions {
-  grid-column: 4;
-  justify-content: flex-end;
-  flex-wrap: nowrap;
-}
-.titleLine {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25rem 0.5rem;
-}
-.dateSlot {
-  grid-column: 2;
-}
-.dateBox {
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  inline-size: 3.6rem;
-  min-block-size: 3.9rem;
-  padding: 0.25rem;
-  border: 1px solid #1e1c1a;
-  border-radius: 0.45rem;
-  background: #1e1c1a;
-  color: #f6f3ee;
-  line-height: 1.1;
-  text-align: center;
-}
-button.dateBox:not(:disabled) {
-  cursor: pointer;
-}
-.dateBox:disabled {
-  opacity: 1;
-  cursor: wait;
-}
-.dateMonth {
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-}
-.dateDay {
-  color: #fff;
-  font-family: var(--weatherly-serif, Georgia), serif;
-  font-variant-numeric: lining-nums;
-  font-feature-settings: "lnum";
-  font-size: 1.65rem;
-  line-height: 1.05;
-}
-.dateWeekday {
-  font-size: 0.7rem;
-}
-.emptyDate {
-  font-size: 0.75rem;
-  font-weight: 600;
-  max-inline-size: 2.8rem;
-}
-.duePill {
-  padding: 0.16rem 0.65rem;
-  border-radius: 999px;
-  background: #f2ede7;
-  color: #6f665b;
-  font-size: 0.78rem;
-  white-space: nowrap;
-}
-.menuActions button {
-  border: 0;
-  text-align: start;
-  background: transparent;
-}
-.menuActions button:hover:not(:disabled) {
-  background: #f2ede7;
-}
-.menu summary::-webkit-details-marker {
-  display: none;
 }
 .notNeeded {
   margin-top: 0.6rem;
@@ -292,35 +336,19 @@ button.dateBox:not(:disabled) {
   font-size: 0.85rem;
   color: var(--muted);
 }
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
 @media (max-width: 600px) {
   .heading {
     flex-wrap: wrap;
-  }
-  .stepLine {
-    grid-template-columns: 1rem 3.3rem minmax(0, 1fr) 2rem;
-    gap: 0.5rem;
-  }
-  .dateBox {
-    inline-size: 3.3rem;
-  }
-  .stepActions {
-    display: contents;
-  }
-  .duePill {
-    grid-column: 3;
-    justify-self: start;
-    grid-row: 2;
-  }
-  .menu {
-    grid-column: 4;
-    grid-row: 1;
-    align-self: start;
-  }
-  .stepActions > button {
-    grid-column: 3 / -1;
-    justify-self: end;
-  }
-  .menuActions {
-    min-inline-size: 12rem;
   }
 }

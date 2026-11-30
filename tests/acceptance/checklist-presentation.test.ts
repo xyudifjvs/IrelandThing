@@ -13,6 +13,7 @@ import {
   appointmentClock,
   clockWallTime,
   dueDateParts,
+  dueInDays,
   dueStatus,
   emptyClock,
 } from "../../apps/web/app/(workspace)/workspace/_features/checklist/checklist-presentation";
@@ -20,6 +21,8 @@ import type {
   ChecklistTaskRecord,
   ChecklistMatter,
 } from "../../apps/web/app/(workspace)/workspace/_features/checklist/canonical-checklist-model";
+
+const responses: Record<string, unknown> = {};
 
 // Render the actual Next client views without changing Next's JSX-preserving config.
 function loadView(path: string): Record<string, unknown> {
@@ -38,7 +41,13 @@ function loadView(path: string): Record<string, unknown> {
     if (name === "@weatherly/platform/handoff-contracts") return contracts;
     if (name.endsWith("/date-graph/calendar")) return calendar;
     if (name.endsWith("/checklist/display")) return display;
-    if (name.endsWith("/_components/data")) return { ...data, mutate: vi.fn() };
+    if (name.endsWith("/_components/data"))
+      return {
+        ...data,
+        mutate: vi.fn(),
+        useData: (path: string) =>
+          responses[path] ?? { data: null, loading: false, error: "" },
+      };
     if (name.endsWith(".module.css"))
       return {
         __esModule: true,
@@ -60,6 +69,9 @@ const Panel = loadView(`${base}/CanonicalChecklistPanel.tsx`)
   .CanonicalChecklistPanel as React.ComponentType<any>;
 const Editor = loadView(`${base}/ChecklistStepEditor.tsx`)
   .ChecklistStepEditor as React.ComponentType<any>;
+const DetailsCard = loadView(
+  resolve(base, "../transaction-workspace/TransactionDetailsCard.tsx"),
+).TransactionDetailsCard as React.ComponentType<any>;
 const task = (
   overrides: Partial<ChecklistTaskRecord> = {},
 ): ChecklistTaskRecord =>
@@ -99,7 +111,7 @@ function renderStep(value = task(), readOnly = false) {
 }
 
 describe("checklist presentation preserves saved deadline semantics", () => {
-  it("uses the saved civil date for the black date box, including year boundaries", () => {
+  it("uses the saved civil date for the compact date column, including year boundaries", () => {
     expect(dueDateParts("2026-09-21")).toEqual({
       month: "SEP",
       day: "21",
@@ -134,9 +146,10 @@ describe("checklist presentation preserves saved deadline semantics", () => {
     expect(html).toContain("$5,000 · held by Synthetic Title");
     expect(html).toContain("on or before 11/23/26");
     expect(html).toContain("In 1 day");
-    expect(html).toContain('class="dateBox"');
+    expect(html).toContain('class="dateValue">Nov 23</span>');
+    expect(html).toContain('class="dateWeekday">Mon</span>');
     expect(html).toContain('aria-label="Edit due date for Earnest Money Due"');
-    const menu = html.slice(html.indexOf("<details"));
+    const menu = html.slice(html.indexOf('popover="auto"'));
     for (const label of [
       "Edit step",
       "Edit date display text",
@@ -146,7 +159,9 @@ describe("checklist presentation preserves saved deadline semantics", () => {
       "Extend",
     ])
       expect(menu).toContain(label);
-    expect(html.slice(0, html.indexOf("<details"))).not.toContain("Add note");
+    expect(html.slice(0, html.indexOf('popover="auto"'))).not.toContain(
+      "Add note",
+    );
     const warranty = renderStep(
       task({
         stepKey: "home_warranty_ordered",
@@ -164,7 +179,11 @@ describe("checklist presentation preserves saved deadline semantics", () => {
         details: { dateWording: "within 3 days of closing" },
       }),
     );
-    expect(undated).toContain("Add due date");
+    expect(undated).toContain('class="emptyDate">—</span>');
+    expect(undated).toContain(
+      'aria-label="Edit due date for Earnest Money Due"',
+    );
+    expect(undated).toContain("within 3 days of closing");
     expect(undated).not.toContain("In 1 day");
     const noDate = renderStep(
       task({
@@ -176,7 +195,8 @@ describe("checklist presentation preserves saved deadline semantics", () => {
         details: {},
       }),
     );
-    expect(noDate).not.toContain("dateBox");
+    expect(noDate).toContain('class="emptyDate">—</span>');
+    expect(noDate).not.toContain('aria-label="Edit due date');
     expect(noDate).not.toContain("date display text");
     expect(noDate).toContain("Add note");
   });
@@ -222,6 +242,14 @@ describe("checklist presentation preserves saved deadline semantics", () => {
     const html = renderToStaticMarkup(
       React.createElement(Panel, { matter, busy: false, act: vi.fn() }),
     );
+    expect(html).toContain(
+      '<table class="table" aria-label="Transaction checklist steps">',
+    );
+    for (const heading of ["Due", "Step", "Details", "Status"])
+      expect(html).toContain(`class="columnHeader">${heading}</span>`);
+    expect(html.indexOf("Earnest Money Due")).toBeLessThan(
+      html.indexOf("Attorney Review"),
+    );
     const folded = html.slice(html.indexOf('class="notNeeded"'));
     expect(folded).toContain("1 not needed");
     expect(folded).toContain("Attorney Review");
@@ -230,6 +258,103 @@ describe("checklist presentation preserves saved deadline semantics", () => {
     expect(html.indexOf("+ Add step")).toBeLessThan(
       html.indexOf('class="notNeeded"'),
     );
+  });
+
+  it.each([
+    ["2026-11-21", false, true],
+    ["2026-11-22", false, true],
+    ["2026-11-27", false, true],
+    ["2026-11-28", false, false],
+    ["2026-11-21", true, false],
+    [null, false, false],
+  ])(
+    "marks only unfinished deadlines within five civil days: %s / done %s",
+    (dueDate, done, dot) => {
+      const html = renderStep(
+        task({ dueDate, status: done ? "completed" : "pending" }),
+      );
+      expect(html.includes('class="statusDot"')).toBe(dot);
+    },
+  );
+  it("retains a completed step's date, wording and details without enabling a locked date", () => {
+    const html = renderStep(task({ status: "completed" }));
+    expect(html).toContain('data-status="complete"');
+    expect(html).toContain('class="completionCheck"');
+    expect(html).toContain("checked");
+    expect(html).toContain('class="dateValue">Nov 23</span>');
+    expect(html).toContain(
+      "on or before 11/23/26 · $5,000 · held by Synthetic Title",
+    );
+    expect(html).toContain('class="quietStatus">Done</span>');
+    expect(html).not.toContain('aria-label="Edit due date');
+    expect(html).not.toContain("<s>");
+  });
+  it("keeps full appointment details available on hover with a separate Schedule control", () => {
+    const html = renderStep(
+      task({
+        details: {
+          scheduled: true,
+          dateWording: "Within 3 days before closing",
+          note: "A long private coordinator note",
+        },
+      }),
+    );
+    expect(html).toContain(
+      'title="Within 3 days before closing · A long private coordinator note · Scheduled · Details to come"',
+    );
+    expect(html).toMatch(/class="detailsActions".*?>Schedule<\/button>/);
+    expect(html.match(/<td /g)).toHaveLength(6);
+  });
+  it("returns an empty civil-day difference for missing and invalid dates", () => {
+    const now = new Date("2026-11-22T15:00:00Z");
+    expect(dueInDays(null, now, null)).toBeNull();
+    expect(dueInDays("not-a-date", now, null)).toBeNull();
+  });
+});
+
+describe("combined transaction Details disclosure", () => {
+  it("starts collapsed, counts nonempty fields and puts commission last with its help and merge key", () => {
+    responses["/api/v1/communications/matters/synthetic/details"] = {
+      data: [
+        {
+          key: "buyer_agent_commission",
+          label: "Buyer-agent commission",
+          value: "3%",
+        },
+        { key: "utility_list", label: "Utility providers", value: "  " },
+        {
+          key: "closing_preferences",
+          label: "Closing preferences",
+          value: "Property",
+        },
+      ],
+      loading: false,
+      error: "",
+    };
+    const html = renderToStaticMarkup(
+      React.createElement(DetailsCard, {
+        matterId: "synthetic",
+        readOnly: false,
+      }),
+    );
+    expect(html).toMatch(/^<details[^>]*aria-label="Transaction details"/);
+    expect(html).not.toMatch(/<details[^>]*open/);
+    expect(html).toContain("2 of 3 filled");
+    expect(html.indexOf("Closing preferences")).toBeLessThan(
+      html.indexOf("Buyer-agent commission"),
+    );
+    expect(html).toContain("{{buyer_agent_commission}}");
+    expect(html).toContain("such as 3% or a dollar amount");
+    expect(html.match(/<textarea/g)).toHaveLength(3);
+    expect(html).not.toContain("disabled");
+    const readonly = renderToStaticMarkup(
+      React.createElement(DetailsCard, {
+        matterId: "synthetic",
+        readOnly: true,
+      }),
+    );
+    expect(readonly.match(/disabled/g)).toHaveLength(3);
+    delete responses["/api/v1/communications/matters/synthetic/details"];
   });
 });
 

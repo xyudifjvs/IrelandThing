@@ -67,11 +67,10 @@ export function FileSidebar({
           </details>
         )}
       </div>
-      <TransactionDetailsCard matterId={file.id} readOnly={readOnly} />
       <TransactionDetailsCard
+        key={file.id}
         matterId={file.id}
         readOnly={readOnly}
-        area="commission"
       />
       <details className={styles.share}>
         <summary>Share</summary>

@@ -1,18 +1,21 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, mutate, useData } from "../../_components/data";
 import s from "../../_components/workspace.module.css";
+import styles from "./file-workspace.module.css";
 
 type Detail = { key: string; label: string; value: string };
 function DetailInput({
   field,
   matterId,
   readOnly,
+  onValueChange,
 }: {
   field: Detail;
   matterId: string;
   readOnly: boolean;
+  onValueChange: (key: string, value: string) => void;
 }) {
   const [value, setValue] = useState(field.value);
   const [status, setStatus] = useState("");
@@ -33,8 +36,9 @@ function DetailInput({
     if (latest.current === saved.current) {
       saved.current = field.value;
       setValue(field.value);
+      onValueChange(field.key, field.value);
     }
-  }, [field.value]);
+  }, [field.value, field.key, onValueChange]);
   async function save() {
     if (readOnly || saving.current || latest.current === saved.current || error)
       return;
@@ -71,6 +75,12 @@ function DetailInput({
   return (
     <label className={s.field} style={{ marginTop: 12 }}>
       {field.label}
+      {field.key === "buyer_agent_commission" && (
+        <span className={s.fieldHint}>
+          Enter the buyer-agent commission for this transaction, such as 3% or a
+          dollar amount. Saves as you type and fills your emails.
+        </span>
+      )}
       <textarea
         className={s.textarea}
         rows={3}
@@ -79,6 +89,7 @@ function DetailInput({
         disabled={readOnly}
         onChange={(event) => {
           setValue(event.target.value);
+          onValueChange(field.key, event.target.value);
           setStatus("Unsaved changes");
         }}
         onBlur={() => void save()}
@@ -112,6 +123,7 @@ function DetailInput({
                 saved.current = current.value;
                 latest.current = current.value;
                 setValue(current.value);
+                onValueChange(field.key, current.value);
                 setError("");
                 setStatus("Saved value reloaded");
               } catch (failure) {
@@ -130,49 +142,62 @@ function DetailInput({
 export function TransactionDetailsCard({
   matterId,
   readOnly,
-  area = "details",
 }: {
   matterId: string;
   readOnly: boolean;
-  area?: "details" | "commission";
 }) {
   const query = useData<Detail[]>(
     `/api/v1/communications/matters/${encodeURIComponent(matterId)}/details`,
   );
+  const [draftValues, setDraftValues] = useState<Record<string, string>>({});
+  const onValueChange = useCallback((key: string, value: string) => {
+    setDraftValues((current) =>
+      current[key] === value ? current : { ...current, [key]: value },
+    );
+  }, []);
+  const fields = [
+    ...(query.data ?? []).filter(
+      (field) => field.key !== "buyer_agent_commission",
+    ),
+    ...(query.data ?? []).filter(
+      (field) => field.key === "buyer_agent_commission",
+    ),
+  ];
+  const filled = fields.filter((field) =>
+    (draftValues[field.key] ?? field.value).trim(),
+  ).length;
   return (
-    <section
-      className={s.section}
-      style={{ padding: 16 }}
-      aria-labelledby={`transaction-${area}-heading`}
-    >
-      <h3 id={`transaction-${area}-heading`}>
-        {area === "commission" ? "Commission" : "Details"}
-      </h3>
-      <p className={s.fieldHint}>
-        {area === "commission"
-          ? "Enter the buyer-agent commission for this transaction, such as 3% or a dollar amount. Saves as you type and fills your emails."
-          : "Saves as you type. These values fill the matching email fields."}
-      </p>
-      {query.loading && <p>Loading details…</p>}
-      {query.error && (
-        <p role="alert" className={s.error}>
-          {query.error}
+    <details className={styles.detailsCard} aria-label="Transaction details">
+      <summary>
+        Details
+        <span className={styles.filledCount}>
+          {query.loading
+            ? "Loading…"
+            : query.error
+              ? "Unavailable"
+              : `${filled} of ${fields.length} filled`}
+        </span>
+      </summary>
+      <div className={styles.detailsBody}>
+        <p className={s.fieldHint}>
+          Saves as you type. These values fill the matching email fields.
         </p>
-      )}
-      {query.data
-        ?.filter(
-          (field) =>
-            (field.key === "buyer_agent_commission") ===
-            (area === "commission"),
-        )
-        .map((field) => (
+        {query.loading && <p>Loading details…</p>}
+        {query.error && (
+          <p role="alert" className={s.error}>
+            {query.error}
+          </p>
+        )}
+        {fields.map((field) => (
           <DetailInput
             key={`${matterId}:${field.key}`}
             field={field}
             matterId={matterId}
             readOnly={readOnly}
+            onValueChange={onValueChange}
           />
         ))}
-    </section>
+      </div>
+    </details>
   );
 }

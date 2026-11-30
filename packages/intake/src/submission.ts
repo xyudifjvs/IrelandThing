@@ -8,6 +8,7 @@ import { referenceDocumentIds, referenceFollowups } from "./reference";
 import { intakePayload, assertSubmissionReady } from "./validation";
 import { currentSubmitter } from "./submitter";
 import { intakeReceiptTime } from "./receipt-clock";
+import { intakeMlsInstructions } from "./mls-instructions";
 
 export async function draftFor(
   actor: Principal,
@@ -128,6 +129,12 @@ export async function submitIntake(
         packageCode,
         business,
         fileReview: { status: "pending" },
+        mergeFieldValues: {
+          mls_closing_instructions: intakeMlsInstructions(
+            business,
+            data.referenceIntake?.fields,
+          ),
+        },
         ...(catalog ? {
           serviceSnapshot: {
             code: catalog.code,

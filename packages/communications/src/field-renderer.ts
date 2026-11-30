@@ -3,7 +3,10 @@ import {
   sanitizeEmailHtml,
   omitHtmlFieldLines,
 } from "./email-html";
-import { omitNotNeededLines } from "./template-line-policy";
+import {
+  hiddenLineFieldKeys,
+  omitNotNeededLines,
+} from "./template-line-policy";
 import { canonicalFieldKey, normalizeFieldCodes } from "./field-catalog";
 import type { MergeField } from "./merge-fields";
 import { removeDateByPrefix } from "./date-field-prefix";
@@ -87,11 +90,7 @@ export function renderBodyFields(
   if (hide)
     clean = omitHtmlFieldLines(
       clean,
-      new Set(
-        fields
-          .filter((f) => f.checklistNotNeeded && f.status === "confirmed")
-          .map((f) => canonicalFieldKey(f.key)),
-      ),
+      hiddenLineFieldKeys(fields),
       canonicalFieldKey,
     );
   // A signature occupying a paragraph is itself a block of paragraphs/lists.

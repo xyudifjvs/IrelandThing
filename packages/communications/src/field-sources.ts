@@ -366,10 +366,21 @@ export async function saveTransactionDetail(
   const input = z
     .object({
       key,
-      value: z.string().max(8000),
-      expectedValue: z.string().max(8000),
+      value: z.string().max(50000),
+      expectedValue: z.string().max(50000),
     })
     .strict()
+    .superRefine((input, context) => {
+      // MLS can contain both original 20,000-character intake answers.
+      if (input.key === "mls_closing_instructions") return;
+      for (const property of ["value", "expectedValue"] as const)
+        if (input[property].length > 8000)
+          context.addIssue({
+            code: "custom",
+            path: [property],
+            message: "Use at most 8,000 characters.",
+          });
+    })
     .parse(raw);
   return prisma.$transaction(async (tx) => {
     const matter = await requireMatter(actor, matterId, true, tx);

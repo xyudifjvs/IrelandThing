@@ -46,7 +46,7 @@ Use these codes in subjects, templates, or scratch emails. Dates render as M/D/Y
 | `{{lender_company}}` | Lender's company | People on this deal |
 | `{{lender_email}}` | Loan officer's email | People on this deal |
 | `{{warranty_company}}` | Home warranty company | Checklist (Home Warranty step) |
-| `{{mls_closing_instructions}}` | Buyer's agent's instructions for closing out the listing in the MLS, from the intake form | Intake |
+| `{{mls_closing_instructions}}` | MLS closing instructions | Transaction Details; copied once from a supplied Weatherly intake answer when the file is created |
 | `{{title_rep_first_name}}` | Title rep's first name | People on this deal |
 | `{{lender_first_name}}` | Loan officer's first name | People on this deal |
 | `{{client_contact_info}}` | Your clients' names, emails and phone numbers, one line each | People on this deal |
@@ -90,7 +90,9 @@ Other codes need actual saved data: coordinator signature/review link, shared co
 
 ## Details card visibility
 
-Commission (both sides): `buyer_agent_commission`. Buyer Details: `utility_list`, `closing_preferences`. Seller: `utility_list`, `access_details`, `repair_agreement_summary`, `signing_preference`, `seller_forwarding_address`. New fields bound to Details follow their selected side.
+Both sides include `mls_closing_instructions`, and commission (`buyer_agent_commission`) remains the last field in the collapsed Details card. Buyer Details also includes `utility_list`, `closing_preferences`. Seller also includes `utility_list`, `access_details`, `repair_agreement_summary`, `signing_preference`, `seller_forwarding_address`. New fields bound to Details follow their selected side.
+
+MLS instructions are per transaction. New Weatherly intake submissions copy supplied selling/co-selling agent instructions once into the new file; No/missing answers and HTO submissions start blank. Existing/manual files start blank, without a fallback to intake or agent information. Intake submission/confirmation retries preserve edits and cleared values. MLS remains an optional field: blank fills as blank; when Hide not-needed lines is on, the entire plain/HTML template source line is omitted. Other blank merge fields retain their existing handling.
 
 ## Preserved existing fields
 

@@ -84,7 +84,7 @@ function DetailInput({
       <textarea
         className={s.textarea}
         rows={3}
-        maxLength={8000}
+        maxLength={field.key === "mls_closing_instructions" ? 50000 : 8000}
         value={value}
         disabled={readOnly}
         onChange={(event) => {

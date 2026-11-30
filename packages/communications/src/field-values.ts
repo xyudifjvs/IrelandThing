@@ -284,8 +284,12 @@ export async function resolveMergeFields(
     const source = definition.source;
     if (source.kind === "legacy")
       return oldByKey.get(source.key) ?? field(definition, null);
-    if (source.kind === "details")
-      return field(definition, text(detailValues[source.key]));
+    if (source.kind === "details") {
+      const result = field(definition, text(detailValues[source.key]));
+      return definition.key === "mls_closing_instructions"
+        ? { ...result, optionalBlank: true }
+        : result;
+    }
     if (source.kind === "checklist") {
       const dateField = ["date", "wording", "schedule"].includes(
         source.property,
@@ -338,26 +342,6 @@ export async function resolveMergeFields(
             matter.acceptanceDate || oldByKey.get(definition.key)?.value,
           ),
         );
-      if (source.property === "mlsInstructions") {
-        const answers = asRecord(asRecord(details.referenceIntake).fields);
-        return field(
-          definition,
-          answers.mls === "no"
-            ? "None"
-            : answers.mls === "yes"
-              ? [
-                  text(answers.mls_sell)
-                    ? `Selling agent: ${text(answers.mls_sell)}`
-                    : "",
-                  text(answers.mls_cosell)
-                    ? `Co-selling agent: ${text(answers.mls_cosell)}`
-                    : "",
-                ]
-                  .filter(Boolean)
-                  .join("\n")
-              : "",
-        );
-      }
       if (source.property === "deadlines" && matter.checklistVersion === null)
         return field(
           definition,

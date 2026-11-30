@@ -29,18 +29,28 @@ export function hideNotNeededLines(template: {
   return template.hideNotNeededLines ?? clientTemplateDefault(template);
 }
 
-/** Only template source lines referencing a skipped checklist date are omitted. */
+/** The optional MLS line shares the template's existing hide-lines setting. */
+export function hiddenLineFieldKeys(fields: readonly MergeField[]) {
+  return new Set(
+    fields
+      .filter(
+        (field) =>
+          (field.checklistNotNeeded && field.status === "confirmed") ||
+          (canonicalFieldKey(field.key) === "mls_closing_instructions" &&
+            field.status !== "ambiguous" &&
+            !field.value?.trim()),
+      )
+      .map((field) => canonicalFieldKey(field.key)),
+  );
+}
+
 export function omitNotNeededLines(
   source: string,
   fields: readonly MergeField[],
   hide: boolean,
 ) {
   if (!hide) return source;
-  const skipped = new Set(
-    fields
-      .filter((field) => field.checklistNotNeeded && field.status === "confirmed")
-      .map((field) => canonicalFieldKey(field.key)),
-  );
+  const skipped = hiddenLineFieldKeys(fields);
   return source
     .split(/\r?\n/)
     .filter(

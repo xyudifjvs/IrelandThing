@@ -400,8 +400,9 @@ export function Templates() {
             </label>
             <p className={s.fieldHint}>
               Hide an entire email line when it contains a checklist date marked
-              Not needed. On by default for buyer/client and seller/client
-              templates; off for agent, title and lender templates.
+              Not needed or blank MLS closing instructions. On by default for
+              buyer/client and seller/client templates; off for agent, title and
+              lender templates.
             </p>
             <label className={s.todo}>
               <input

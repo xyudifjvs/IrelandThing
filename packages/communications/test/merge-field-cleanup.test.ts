@@ -70,6 +70,10 @@ beforeAll(async () => {
         packageCode: "essentials",
         agentId,
         details: {
+          mergeFieldValues: {
+            mls_closing_instructions:
+              "Selling agent: Taylor Agent\nCo-selling agent: Chris Agent",
+          },
           referenceIntake: {
             fields: {
               fee: "$450",

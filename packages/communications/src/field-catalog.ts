@@ -40,8 +40,7 @@ export type FieldSource =
         | "purchasePrice"
         | "acceptanceDate"
         | "packageName"
-        | "deadlines"
-        | "mlsInstructions";
+        | "deadlines";
     }
   | { kind: "company"; kindOfCompany: "title" | "brokerage" }
   | { kind: "unsupported"; reason: string };
@@ -60,6 +59,7 @@ export const detailFields = [
   ["repair_agreement_summary", "Repair agreement summary", "seller"],
   ["signing_preference", "Signing preference", "seller"],
   ["seller_forwarding_address", "Seller forwarding address", "seller"],
+  ["mls_closing_instructions", "MLS closing instructions", "both"],
   ["buyer_agent_commission", "Buyer-agent commission", "both"],
 ] as const;
 
@@ -81,10 +81,6 @@ const sources: Record<string, FieldSource> = {
     kind: "checklist",
     stepKey: "possession",
     property: "wording",
-  },
-  mls_closing_instructions: {
-    kind: "transaction",
-    property: "mlsInstructions",
   },
 };
 for (const [key] of detailFields) sources[key] = { kind: "details", key };
@@ -184,9 +180,15 @@ export const fieldCatalog: FieldDefinition[] = workbook
           label: "Buyer-agent commission",
           comesFrom: "Transaction commission area (you type it)",
         }
-      : row.key === "possession_terms"
-        ? { comesFrom: "Possession checklist step" }
-        : {}),
+      : row.key === "mls_closing_instructions"
+        ? {
+            label: "MLS closing instructions",
+            comesFrom:
+              "Transaction Details (you type it; initially copied from a supplied Weatherly intake answer)",
+          }
+        : row.key === "possession_terms"
+          ? { comesFrom: "Possession checklist step" }
+          : {}),
   }));
 
 // Distinct existing fields remain available alongside the workbook's renamed fields.

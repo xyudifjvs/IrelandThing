@@ -1,3 +1,5 @@
+import { createServiceSettingsRouter } from "./service-settings";
+import { serviceSettings } from "@weatherly/platform/service-settings";
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
@@ -150,7 +152,12 @@ app.use("/api/v1", (req, res, next) => {
 });
 // Auth and limiter failures on checklist reads must also be non-cacheable.
 app.use("/api/v1/matters", checklistPrivacyHeaders);
+app.get("/api/v1/service-offerings", asyncHandler(async (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.json({ offerClosingGifts: (await serviceSettings()).offerClosingGifts });
+}));
 app.use("/api/v1", sessionMiddleware(auth));
+app.use("/api/v1/service-settings", createServiceSettingsRouter());
 app.use("/api/v1", requestLimiter("api", 240));
 app.use("/api/v1/ai", requestLimiter("ai", 10, { authenticatedOnly: true }));
 app.use(

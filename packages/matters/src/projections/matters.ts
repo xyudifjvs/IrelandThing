@@ -1,3 +1,4 @@
+import { serviceSettings } from "@weatherly/platform/service-settings";
 import { type Principal, HttpError } from "@weatherly/platform";
 import { z } from "zod";
 import { requireMatter, matterScope } from "../access";
@@ -291,6 +292,11 @@ export async function getMatter(actor: Principal, id: string) {
     throw new HttpError(404, "MATTER_NOT_FOUND", "Matter not found");
   const coordinatorEmail =
     actor.role === "agent" ? await portalCoordinatorEmail(matter) : undefined;
+  const offerings = actor.role === "agent" ? await serviceSettings() : null;
+  const businessEmail = offerings ? (matter.business === "hto" ? offerings.htoBusinessEmail : offerings.weatherlyBusinessEmail) : undefined;
+  const info = matter.details && typeof matter.details === "object" && !Array.isArray(matter.details) ? matter.details : {};
+  const reference = info.referenceIntake as { variant?: string } | undefined;
+  const hasCompliance = matter.packageCode === "complete" || info.complianceIncluded === true || (matter.business === "hto" && typeof reference?.variant === "string" && reference.variant.endsWith("-compliance"));
   if (matter.checklistVersion !== null) {
     if (actor.role === "coordinator")
       return {
@@ -328,6 +334,8 @@ export async function getMatter(actor: Principal, id: string) {
       ? {
           ...summary,
           coordinatorEmail,
+          businessEmail,
+          hasCompliance,
           business: matter.business,
           packageCode: matter.packageCode,
           clientNames: portalClientNames(matter.contacts),
@@ -393,6 +401,8 @@ export async function getMatter(actor: Principal, id: string) {
     ? {
         ...portalMatterSummary(matter),
         coordinatorEmail,
+        businessEmail,
+        hasCompliance,
         business: matter.business,
         packageCode: matter.packageCode,
         details: agentMatterDetails(matter.details, ownPendingIntake),

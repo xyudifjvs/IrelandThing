@@ -76,3 +76,18 @@
 .weatherly-complete-site button {
   box-sizing: border-box;
 }
+
+.weatherly-complete-site .weatherly-coming-soon { background:#fff; border:1px solid #E6DCCD; padding:36px; }
+.weatherly-complete-site .weatherly-coming-soon .coming-label { margin:0 0 10px; text-align:center; font-size:12px; letter-spacing:.22em; color:#7A6247; }
+.weatherly-complete-site .weatherly-coming-soon h2 { margin:0 0 28px; text-align:center; font-family:'Cormorant Garamond',Georgia,serif; font-size:34px; font-weight:500; line-height:1.15; }
+.weatherly-complete-site .coming-columns { display:grid; grid-template-columns:1fr 1fr; }
+.weatherly-complete-site .coming-columns > div { min-width:0; padding-right:28px; }
+.weatherly-complete-site .coming-columns > div + div { border-left:1px solid #E6DCCD; padding:0 0 0 28px; }
+.weatherly-complete-site .coming-columns h3 { margin:0 0 10px; font-family:'Cormorant Garamond',Georgia,serif; font-size:28px; font-weight:500; line-height:1.15; }
+.weatherly-complete-site .coming-columns p { margin:0; font-size:14.5px; line-height:1.75; color:#3D3730; }
+@media(max-width:600px) {
+  .weatherly-complete-site .weatherly-coming-soon { padding:28px 20px; }
+  .weatherly-complete-site .coming-columns { grid-template-columns:1fr; gap:22px; }
+  .weatherly-complete-site .coming-columns > div { padding:0; }
+  .weatherly-complete-site .coming-columns > div + div { border-left:0; border-top:1px solid #E6DCCD; padding:22px 0 0; }
+}

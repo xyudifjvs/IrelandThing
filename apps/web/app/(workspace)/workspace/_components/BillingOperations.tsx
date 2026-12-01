@@ -45,6 +45,7 @@ export default function BillingOperations({
 }: {
   onChanged: () => Promise<void>;
 }) {
+  const offerings = useData<{offerClosingGifts:boolean}>("/api/v1/service-offerings");
   const gifts = useData<Gift[]>("/api/v1/billing/gifts");
   const payments = useData<Payment[]>("/api/v1/billing/payments");
   const matters = useData<Matter[]>("/api/v1/matters");
@@ -66,6 +67,7 @@ export default function BillingOperations({
   };
   return (
     <>
+      {offerings.data?.offerClosingGifts && <>
       <section className={s.section} style={{ marginTop: 25 }}>
         <div className={s.sectionHead}>
           <div>
@@ -99,6 +101,7 @@ export default function BillingOperations({
           )}
         </div>
       </section>
+      </>}
       <section className={s.section} style={{ marginTop: 25 }}>
         <div className={s.sectionHead}>
           <div>

@@ -113,6 +113,7 @@ async function draft(savedPayload: ReturnType<typeof payload>) {
 }
 
 beforeAll(async () => {
+  await prisma.serviceSettings.update({where:{id:"default"},data:{offerClosingGifts:true}});
   if (process.env.S3_BUCKET)
     throw new Error("Intake tests require local object storage");
   directory = await mkdtemp(join(tmpdir(), "weatherly-intake-batch-"));
@@ -130,6 +131,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  await prisma.serviceSettings.update({where:{id:"default"},data:{offerClosingGifts:false}});
   const receipts = await prisma.intakeSubmission.findMany({
     where: { draftId: { in: draftIds } },
   });

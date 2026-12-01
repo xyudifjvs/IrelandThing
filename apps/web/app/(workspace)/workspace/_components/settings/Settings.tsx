@@ -17,6 +17,7 @@ import PrivateReminders from "../PrivateReminders";
 import WorkflowTemplates from "../WorkflowTemplates";
 import DotloopSettings from "../DotloopSettings";
 import { Templates, GmailConnection } from "../CommunicationTools";
+import ServiceSettings from "./ServiceSettings";
 import type { Integration } from "../integration-summary";
 
 export function Settings() {
@@ -108,6 +109,7 @@ export function Settings() {
           <Link href="/forgot-password">Password recovery</Link>
         </p>
       </div>
+      <ServiceSettings />
       <OperationsStatus />
       <PrivateReminders />
       <section id="connected-tools">

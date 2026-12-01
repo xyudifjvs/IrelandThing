@@ -1,3 +1,4 @@
+import { serviceSettings } from "@weatherly/platform/service-settings";
 import { z } from "zod";
 import { prisma, type Prisma } from "@weatherly/db";
 import { type Principal } from "@weatherly/platform";
@@ -122,6 +123,7 @@ export async function listGifts(
 }
 export async function recordIntakeGift(matterId: string, submissionId: string) {
   await prisma.$transaction(async (tx) => {
+    if (!(await serviceSettings(tx)).offerClosingGifts) return;
     const matter = await lockPaymentMatter(tx, matterId);
     await tx.$queryRaw`SELECT id FROM "IntakeSubmission" WHERE id = ${submissionId} FOR UPDATE`;
     const submission = await tx.intakeSubmission.findUnique({

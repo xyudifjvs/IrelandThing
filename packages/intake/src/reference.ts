@@ -105,7 +105,7 @@ function referenceFieldActive(name: string, value: ReferenceIntake) {
 }
 
 /** Only final submission calls this; draft storage keeps every partial answer. */
-export function referenceCompletionIssues(reference: ReferenceIntake, business: Business = "weatherly") {
+export function referenceCompletionIssues(reference: ReferenceIntake, business: Business = "weatherly", offerClosingGifts = true) {
   const f = reference.fields;
   const text = (name: string) =>
     typeof f[name] === "string" ? f[name].trim() : "";
@@ -286,8 +286,8 @@ export function referenceCompletionIssues(reference: ReferenceIntake, business: 
     choice("mls", ["yes", "no"], "MLS closing instructions: yes or no");
     if (f.mls === "yes") required("mls_sell", "MLS selling agent name");
   }
-  choice("gift", ["yes", "no"], "Closing gift: yes or no");
-  if (f.gift === "yes") {
+  if (offerClosingGifts) choice("gift", ["yes", "no"], "Closing gift: yes or no");
+  if (offerClosingGifts && f.gift === "yes") {
     choice("tier", ["Classic", "Signature", "Luxury"], "Gift tier request");
     choice(
       "giftOpt",
@@ -302,8 +302,8 @@ export function referenceCompletionIssues(reference: ReferenceIntake, business: 
   }
   return issues;
 }
-export function assertReferenceComplete(reference: ReferenceIntake, business: Business = "weatherly") {
-  const issues = referenceCompletionIssues(reference, business);
+export function assertReferenceComplete(reference: ReferenceIntake, business: Business = "weatherly", offerClosingGifts = true) {
+  const issues = referenceCompletionIssues(reference, business, offerClosingGifts);
   if (issues.length)
     throw new HttpError(
       422,

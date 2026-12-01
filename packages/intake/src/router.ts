@@ -1,3 +1,4 @@
+import { serviceSettings } from "@weatherly/platform/service-settings";
 import { getAgentMembership } from "@weatherly/identity/membership";
 import { Router } from "express";
 import { z } from "zod";
@@ -25,7 +26,7 @@ export function createIntakeRouter({ beforeDelete, canonicalCreation = false }: 
     permitted(actor);
     res.set("Cache-Control", "private, no-store");
     const { business } = await getAgentMembership(actor.id);
-    res.json({ business });
+    res.json({ business, offerClosingGifts: (await serviceSettings()).offerClosingGifts });
   }));
   r.get("/submissions", asyncHandler(async (req, res) => res.json(await listIntakeSubmissions(principal(req), req.query))));
   r.get("/submissions/:id", asyncHandler(async (req, res) => res.json(await getIntakeSubmission(principal(req), String(req.params.id)))));

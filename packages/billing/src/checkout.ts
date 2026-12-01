@@ -1,3 +1,4 @@
+import { assertClosingGiftsOffered } from "@weatherly/platform/service-settings";
 import { prisma } from "@weatherly/db";
 import {
   HttpError,
@@ -54,6 +55,7 @@ export async function createCheckout(
 ) {
   assertCoordinator(actor);
   const input = checkoutInput.parse(raw);
+  if (input.kind === "gift") await assertClosingGiftsOffered();
   const initial = await requireMatter(actor, input.matterId);
   if (input.kind === "service") {
     if (serviceCheckoutCancellation(initial) === "termination") {

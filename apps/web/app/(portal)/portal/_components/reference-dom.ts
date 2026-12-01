@@ -1,3 +1,4 @@
+import { giftFieldKeys } from "./gift-offering";
 import { buildReferenceReview } from "./reference-review";
 import {
   answerLabel,
@@ -99,14 +100,15 @@ export function syncConditions(root: HTMLElement) {
         : String(fields[key] ?? "");
     el.hidden = !wanted.split("|").includes(v);
   });
-  root.querySelector("#giftTotal")!.textContent =
-    (fields.tier || "—") + " · [$ price]";
+  const giftTotal = root.querySelector("#giftTotal");
+  if (giftTotal) giftTotal.textContent = (fields.tier || "—") + " · [$ price]";
 }
 export function renderStep(
   root: HTMLElement,
   step: number,
   ref: ReferenceIntake,
   homeTeamOhio = false,
+  offerClosingGifts = true,
 ) {
   root
     .querySelectorAll<HTMLElement>(".step")
@@ -132,7 +134,7 @@ export function renderStep(
         })),
       ]),
     );
-    buildReferenceReview(root, ref.variant, files, homeTeamOhio);
+    buildReferenceReview(root, ref.variant, files, homeTeamOhio, offerClosingGifts);
     root
       .querySelector("#review")!
       .insertAdjacentHTML(
@@ -146,7 +148,7 @@ export function renderStep(
     extra.innerHTML =
       '<summary>All saved answers and documents</summary><dl class="review">' +
       Object.entries(ref.fields)
-        .filter(([, v]) => v !== "" && v !== false)
+        .filter(([k, v]) => v !== "" && v !== false && (offerClosingGifts || !giftFieldKeys.includes(k)))
         .map(
           ([k, v]) =>
             `<dt>${escapeHtml(answerLabel(k, String(ref.fields.side)))}</dt><dd>${escapeHtml(answerText(k, v))}</dd><dd></dd>`,

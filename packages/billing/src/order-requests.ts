@@ -1,3 +1,4 @@
+import { assertClosingGiftsOffered } from "@weatherly/platform/service-settings";
 import { z } from "zod";
 import { prisma, type Prisma } from "@weatherly/db";
 import { HttpError, type Principal } from "@weatherly/platform";
@@ -26,6 +27,7 @@ export async function findOrCreatePaymentOrder(
     const matter = await requireMatter(actor, input.matterId, true, tx);
     if (input.kind === "service") assertServiceCheckoutAllowed(matter);
     if (input.kind === "gift") {
+      await assertClosingGiftsOffered(tx);
       if (!input.giftOrderId)
         throw new HttpError(
           422,

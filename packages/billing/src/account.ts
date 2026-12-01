@@ -1,3 +1,4 @@
+import { assertClosingGiftsOffered, serviceSettings } from "@weatherly/platform/service-settings";
 import { z } from "zod";
 import { prisma, Prisma } from "@weatherly/db";
 import { HttpError, type Principal } from "@weatherly/platform";
@@ -231,6 +232,7 @@ export async function listAccountPayments(
   assertAccountReader(actor);
   const query = accountPaymentQuery.parse(raw);
   const provider = providerState();
+  const { offerClosingGifts } = await serviceSettings();
   return prisma.$transaction(
     async (tx) => {
       const matters = await tx.matter.findMany({
@@ -321,6 +323,7 @@ export async function listAccountPayments(
           createdAt: order.createdAt,
           updatedAt: order.updatedAt,
           checkoutAvailable:
+            (order.kind !== "gift" || offerClosingGifts) &&
             provider.configured &&
             environment === provider.environment &&
             order.status === "pending" &&
@@ -425,6 +428,7 @@ export async function resumeAccountPayment(
   if (!order)
     throw new HttpError(404, "PAYMENT_NOT_FOUND", "Payment request not found.");
   const matter = await requireMatter(actor, order.matterId);
+  if (order.kind === "gift") await assertClosingGiftsOffered();
   if (order.kind === "service") assertServiceCheckoutAllowed(matter);
   if (
     order.status !== "pending" ||

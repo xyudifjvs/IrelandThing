@@ -1,5 +1,5 @@
 // Generated from inspected presentation-only review functions. No prototype runtime.
-export function buildReferenceReview(root: HTMLElement, variant: string, files: Record<string,{name:string}[]>, homeTeamOhio = false) {
+export function buildReferenceReview(root: HTMLElement, variant: string, files: Record<string,{name:string}[]>, homeTeamOhio = false, offerClosingGifts = true) {
 const form=root.querySelector("form")!;
 const val=(name:string):string=>{const el=form.elements.namedItem(name);if(!el)return "";if(el instanceof RadioNodeList)return el.value;const input=el as HTMLInputElement;return input.type==="checkbox"?(input.checked?"on":""):input.value;};
 const v=(id:string)=>val(id).trim();
@@ -57,7 +57,7 @@ if(variant==="buyer"){
   div();
   add('Notes',esc(v('notes')),4);
   add('MLS closing instructions',val('mls')==='yes'?esc(joinNz(['Selling agent: '+(v('mls_sell')||'—'),v('mls_cosell')?'Co-selling agent: '+v('mls_cosell'):''])):val('mls')==='no'?'None':'',4);
-  add('Closing gift',val('gift')==='yes'?esc(joinNz([val('tier'),val('giftOpt')]))+(val('giftAgree')?'<br><span class="hint">Gift policy acknowledged</span>':'<br><span class="hint">Gift policy not yet acknowledged</span>'):'No gift',4);
+  if (offerClosingGifts) add('Closing gift',val('gift')==='yes'?esc(joinNz([val('tier'),val('giftOpt')]))+(val('giftAgree')?'<br><span class="hint">Gift policy acknowledged</span>':'<br><span class="hint">Gift policy not yet acknowledged</span>'):'No gift',4);
 
   root.querySelector<HTMLElement>('#review')!.innerHTML=rows.map(r=>r?`<dt>${r[0]}</dt><dd>${r[1]}</dd><dd><button type="button" class="link quiet" data-go2="${r[2]}">Edit</button></dd>`:'<div class="divider"></div>').join('');
 
@@ -114,7 +114,7 @@ if(variant==="seller"){
   div();
   add('Notes',esc(v('notes')),4);
   add('Utilities & title policy',joinNz([esc(v('utilNotes')),files.utilFiles.map(f=>esc(f.name)).join('<br>')],'<br>'),4);
-  add('Closing gift',val('gift')==='yes'?esc(joinNz([val('tier'),val('giftOpt')]))+(val('giftAgree')?'<br><span class="hint">Gift policy acknowledged</span>':'<br><span class="hint">Gift policy not yet acknowledged</span>'):'No gift',4);
+  if (offerClosingGifts) add('Closing gift',val('gift')==='yes'?esc(joinNz([val('tier'),val('giftOpt')]))+(val('giftAgree')?'<br><span class="hint">Gift policy acknowledged</span>':'<br><span class="hint">Gift policy not yet acknowledged</span>'):'No gift',4);
 
   root.querySelector<HTMLElement>('#review')!.innerHTML=rows.map(r=>r?`<dt>${r[0]}</dt><dd>${r[1]}</dd><dd><button type="button" class="link quiet" data-go2="${r[2]}">Edit</button></dd>`:'<div class="divider"></div>').join('');
 
@@ -170,7 +170,7 @@ if(variant==="buyer-compliance"){
   div();
   add('Notes',esc(v('notes')),4);
   add('MLS closing instructions',val('mls')==='yes'?esc(joinNz(['Selling agent: '+(v('mls_sell')||'—'),v('mls_cosell')?'Co-selling agent: '+v('mls_cosell'):''])):val('mls')==='no'?'None':'',4);
-  add('Closing gift',val('gift')==='yes'?esc(joinNz([val('tier'),val('giftOpt')]))+(val('giftAgree')?'<br><span class="hint">Gift policy acknowledged</span>':'<br><span class="hint">Gift policy not yet acknowledged</span>'):'No gift',4);
+  if (offerClosingGifts) add('Closing gift',val('gift')==='yes'?esc(joinNz([val('tier'),val('giftOpt')]))+(val('giftAgree')?'<br><span class="hint">Gift policy acknowledged</span>':'<br><span class="hint">Gift policy not yet acknowledged</span>'):'No gift',4);
 
   root.querySelector<HTMLElement>('#review')!.innerHTML=rows.map(r=>r?`<dt>${r[0]}</dt><dd>${r[1]}</dd><dd><button type="button" class="link quiet" data-go2="${r[2]}">Edit</button></dd>`:'<div class="divider"></div>').join('');
 
@@ -227,7 +227,7 @@ if(variant==="seller-compliance"){
   div();
   add('Notes',esc(v('notes')),4);
   add('Utilities & title policy',joinNz([esc(v('utilNotes')),files.utilFiles.map(f=>esc(f.name)).join('<br>')],'<br>'),4);
-  add('Closing gift',val('gift')==='yes'?esc(joinNz([val('tier'),val('giftOpt')]))+(val('giftAgree')?'<br><span class="hint">Gift policy acknowledged</span>':'<br><span class="hint">Gift policy not yet acknowledged</span>'):'No gift',4);
+  if (offerClosingGifts) add('Closing gift',val('gift')==='yes'?esc(joinNz([val('tier'),val('giftOpt')]))+(val('giftAgree')?'<br><span class="hint">Gift policy acknowledged</span>':'<br><span class="hint">Gift policy not yet acknowledged</span>'):'No gift',4);
 
   root.querySelector<HTMLElement>('#review')!.innerHTML=rows.map(r=>r?`<dt>${r[0]}</dt><dd>${r[1]}</dd><dd><button type="button" class="link quiet" data-go2="${r[2]}">Edit</button></dd>`:'<div class="divider"></div>').join('');
 

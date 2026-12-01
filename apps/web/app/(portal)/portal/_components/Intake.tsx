@@ -5,6 +5,7 @@ import {businessContactSnapshot,type BusinessContact} from "../../../(workspace)
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import LegacyIntake from "./LegacyIntake";
+import { intakeOfferingHtml } from "./gift-offering";
 import {
   referenceTemplates,
   type ReferenceVariant,
@@ -46,7 +47,7 @@ const blank = (variant: ReferenceVariant): ReferenceIntake => ({
   fileNames: {},
 });
 export default function Intake() {
-  const membership = useData<{ business: "weatherly" | "hto" }>(
+  const membership = useData<{ business: "weatherly" | "hto"; offerClosingGifts: boolean }>(
     "/api/v1/intake/membership",
   );
   if (membership.loading) return <p role="status">Opening your intake…</p>;
@@ -57,17 +58,18 @@ export default function Intake() {
         <button type="button" onClick={() => void membership.refresh()}>Try again</button>
       </p>
     );
-  return <IntakeForm homeTeamOhio={membership.data.business === "hto"} />;
+  return <IntakeForm homeTeamOhio={membership.data.business === "hto"} offerClosingGifts={membership.data.offerClosingGifts} />;
 }
 
-function IntakeForm({ homeTeamOhio }: { homeTeamOhio: boolean }) {
+function IntakeForm({ homeTeamOhio, offerClosingGifts }: { homeTeamOhio: boolean; offerClosingGifts: boolean }) {
   const [legacy, setLegacy] = useState(false),
     [legacyDraft, setLegacyDraft] = useState<string>();
   return legacy ? (
-    <LegacyIntake initialDraftId={legacyDraft} homeTeamOhio={homeTeamOhio} />
+    <LegacyIntake initialDraftId={legacyDraft} homeTeamOhio={homeTeamOhio} offerClosingGifts={offerClosingGifts} />
   ) : (
     <ReferenceForm
       homeTeamOhio={homeTeamOhio}
+      offerClosingGifts={offerClosingGifts}
       openLegacy={(id) => {
         setLegacyDraft(id);
         setLegacy(true);
@@ -75,7 +77,8 @@ function IntakeForm({ homeTeamOhio }: { homeTeamOhio: boolean }) {
     />
   );
 }
-function ReferenceForm({ openLegacy, homeTeamOhio }: {
+function ReferenceForm({ openLegacy, homeTeamOhio, offerClosingGifts }: {
+  offerClosingGifts: boolean;
   openLegacy: (id?: string) => void;
   homeTeamOhio: boolean;
 }) {
@@ -292,12 +295,12 @@ function ReferenceForm({ openLegacy, homeTeamOhio }: {
     }
     setFields(el, fields);
     syncConditions(el);
-    renderStep(el, step, snapshot(), homeTeamOhio);
+    renderStep(el, step, snapshot(), homeTeamOhio, offerClosingGifts);
     // Initial browser defaults are also durable answers; no fabricated person data.
     ref.current.fields = { ...fields, ...readFields(el) };
   }, [allowed, variant, generation, actor?.name, actor?.email, homeTeamOhio]);
   useEffect(() => {
-    if (root.current) renderStep(root.current, step, snapshot(), homeTeamOhio);
+    if (root.current) renderStep(root.current, step, snapshot(), homeTeamOhio, offerClosingGifts);
   }, [step, receipt]);
   useEffect(() => {
     const el = root.current;
@@ -735,7 +738,7 @@ function ReferenceForm({ openLegacy, homeTeamOhio }: {
                 if (busyRef.current || receipt) return;
                 ref.current.fields.directContact = e.target.value;
                 changed();
-                if (root.current) renderStep(root.current, step, snapshot(), homeTeamOhio);
+                if (root.current) renderStep(root.current, step, snapshot(), homeTeamOhio, offerClosingGifts);
               }}
             >
               <option value="copy_agent">
@@ -823,7 +826,7 @@ function ReferenceForm({ openLegacy, homeTeamOhio }: {
               addFiles(drop.dataset.drop!, e.dataTransfer.files);
             }
           }}
-          dangerouslySetInnerHTML={{ __html: referenceTemplates[variant] }}
+          dangerouslySetInnerHTML={{ __html: intakeOfferingHtml(referenceTemplates[variant], offerClosingGifts) }}
         />
       </fieldset>
       {autofill&&actor?.role==="coordinator"&&createPortal(<ContactAutofill key={JSON.stringify(autofill.fields.map(f=>[f.name,f.current]))} fields={autofill.fields} query={autofill.query} busy={busy} onApply={applyContact}/>,autofill.host)}

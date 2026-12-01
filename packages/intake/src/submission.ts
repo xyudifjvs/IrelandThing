@@ -1,3 +1,4 @@
+import { serviceSettings, intakeWithoutGifts } from "@weatherly/platform/service-settings";
 import { getAgentMembership } from "@weatherly/identity/membership";
 import { htoServiceCode } from "@weatherly/platform/handoff-contracts";
 import { z } from "zod";
@@ -110,11 +111,12 @@ export async function submitIntake(
           }),
         };
       }
-      const data = intakePayload.parse(draft.payload);
+      const { offerClosingGifts } = await serviceSettings(tx);
+      const data = intakePayload.parse(offerClosingGifts ? draft.payload : intakeWithoutGifts(draft.payload as Record<string, unknown>));
       const membership = await getAgentMembership(draft.userId, tx);
       const { business, rosterAgentId } = membership;
       const packageCode = business === "hto" ? htoServiceCode : data.packageCode;
-      assertSubmissionReady(data, business);
+      assertSubmissionReady(data, business, offerClosingGifts);
       const catalog = business === "weatherly"
         ? await tx.catalogItem.findUnique({ where: { code: data.packageCode } })
         : null;
@@ -128,6 +130,7 @@ export async function submitIntake(
         ...data,
         packageCode,
         business,
+        complianceIncluded: data.packageCode === "complete",
         fileReview: { status: "pending" },
         mergeFieldValues: {
           mls_closing_instructions: intakeMlsInstructions(

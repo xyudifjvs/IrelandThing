@@ -194,7 +194,7 @@ export const intakePayload = z
   });
 export type IntakePayload = z.infer<typeof intakePayload>;
 /** Drafts remain partial. New reference submissions answer their active questions. */
-export function assertSubmissionReady(data: IntakePayload, business: Business = "weatherly") {
+export function assertSubmissionReady(data: IntakePayload, business: Business = "weatherly", offerClosingGifts = true) {
   if (data.packageCode === "full_listing")
     throw new HttpError(
       409,
@@ -206,7 +206,7 @@ export function assertSubmissionReady(data: IntakePayload, business: Business = 
     ? Boolean(reference.uploads.contractDocs?.length)
     : data.contractSource === "upload" && Boolean(data.documentIds.length);
   if (hasContract) {
-    if (reference) assertReferenceComplete(reference, business);
+    if (reference) assertReferenceComplete(reference, business, offerClosingGifts);
     return;
   }
   if (data.packageCode === "essentials" && business === "weatherly")
@@ -237,5 +237,5 @@ export function assertSubmissionReady(data: IntakePayload, business: Business = 
       "CONTRACT_REQUIRED",
       "Upload the executed contract or identify the transaction loop where Ireland can find it by transaction name or property address.",
     );
-  if (reference) assertReferenceComplete(reference, business);
+  if (reference) assertReferenceComplete(reference, business, offerClosingGifts);
 }

@@ -1,3 +1,4 @@
+import { assertClosingGiftsOffered } from "@weatherly/platform/service-settings";
 import { createHash } from "node:crypto";
 import Stripe from "stripe";
 import { z } from "zod";
@@ -28,6 +29,7 @@ function requirePaymentEnvironment(details: unknown) {
 
 export async function quoteGift(actor: Principal, id: string, raw: unknown) {
   assertCoordinator(actor);
+  await assertClosingGiftsOffered();
   const input = z
     .object({
       revision: z.number().int().positive(),
@@ -97,6 +99,7 @@ export async function fulfillGift(
     })
     .strict()
     .parse(raw);
+  if (input.status !== "cancelled") await assertClosingGiftsOffered();
   const snapshot = await prisma.giftOrder.findUnique({ where: { id } });
   return prisma.$transaction(
     async (tx) => {

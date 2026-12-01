@@ -45,6 +45,8 @@ export type FileService = {
 
 export type PortalFile = Omit<Matter, "tasks" | "documents"> & {
   coordinatorEmail?: string;
+  businessEmail?: string;
+  hasCompliance?: boolean;
   business?: string;
   closedOn?: string | null;
   clientNames?: string[];

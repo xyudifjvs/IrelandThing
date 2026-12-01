@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, it } from "vitest";
+import { expect, it, beforeAll, afterAll } from "vitest";
 import { prisma } from "@weatherly/db";
 import type { Principal } from "@weatherly/platform";
 import { getIntakeSubmission, submitIntake } from "../src";
@@ -11,6 +11,8 @@ import {
 } from "../src/creation-review/storage";
 import { completedReference } from "./reference-fixture";
 
+beforeAll(async () => { await prisma.serviceSettings.update({where:{id:"default"},data:{offerClosingGifts:true}}); });
+afterAll(async () => { await prisma.serviceSettings.update({where:{id:"default"},data:{offerClosingGifts:false}}); });
 async function actor(role: Principal["role"]): Promise<Principal> {
   const id = randomUUID();
   const user = { id, name: "Synthetic", email: `${id}@example.test`, role };
@@ -161,6 +163,7 @@ it("resolves HTO intake from the submitting agent and preserves the receipt and 
     where: { id: roster.id },
     data: { archivedAt: new Date() },
   });
+  await prisma.serviceSettings.update({where:{id:"default"},data:{offerClosingGifts:false}});
   const replay = await submitIntake(agent, draft.id, input);
   expect(replay.submission.id).toBe(result.submission.id);
   expect(replay.submission.snapshot).toEqual(result.submission.snapshot);

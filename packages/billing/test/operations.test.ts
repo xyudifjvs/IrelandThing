@@ -20,6 +20,7 @@ const actor: Principal = {
 };
 let orderId: string;
 beforeAll(async () => {
+  await prisma.serviceSettings.update({where:{id:"default"},data:{offerClosingGifts:true}});
   await prisma.matter.create({
     data: {
       id,
@@ -39,6 +40,7 @@ beforeAll(async () => {
   });
 });
 afterAll(async () => {
+  await prisma.serviceSettings.update({where:{id:"default"},data:{offerClosingGifts:false}});
   await prisma.giftOrder.deleteMany({ where: { matterId: id } });
   await prisma.paymentOrder.deleteMany({ where: { matterId: id } });
   await prisma.auditEvent.deleteMany({

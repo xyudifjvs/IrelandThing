@@ -86,10 +86,12 @@ export default function LegacyIntake({
   initialDraftId,
   forceFullListing,
   homeTeamOhio = false,
+  offerClosingGifts = false,
 }: {
   initialDraftId?: string;
   forceFullListing?: boolean;
   homeTeamOhio?: boolean;
+  offerClosingGifts?: boolean;
 }) {
   const session = useData<Session>("/api/v1/session");
   const [d, setD] = useState<Payload>(fresh);
@@ -1069,8 +1071,7 @@ export default function LegacyIntake({
                 The final details
               </h2>
               <p className={s.sub}>
-                Add your broker’s details, any brokerage checklist and your gift
-                preferences.
+                Add your broker’s details and any brokerage checklist{offerClosingGifts ? ", and your gift preferences." : "."}
               </p>
               <div className={s.grid}>
                 <label className={s.field}>
@@ -1151,6 +1152,7 @@ export default function LegacyIntake({
                   placeholder="Helpful context, special instructions, or anything to keep in mind…"
                 />
               </label>
+              {offerClosingGifts && <>
               <h3>Add a closing gift?</h3>
               <Choices
                 name="gift"
@@ -1240,6 +1242,7 @@ export default function LegacyIntake({
                   </label>
                 </>
               )}
+              </>}
             </>
           )}
           {step === 5 && (
@@ -1339,7 +1342,7 @@ export default function LegacyIntake({
                     d.gift.deliveryAddress || "To be confirmed if needed",
                   ],
                   ["Notes", d.notes || "No additional notes"],
-                ].map(([k, v]) => (
+                ].filter(([k]) => offerClosingGifts || !k.startsWith("Gift")).map(([k, v]) => (
                   <div className={s.review} key={k}>
                     <dt>{k}</dt>
                     <dd style={{ whiteSpace: "pre-line" }}>{v}</dd>

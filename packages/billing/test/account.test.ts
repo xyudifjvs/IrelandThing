@@ -51,6 +51,7 @@ const order = (suffix: string, extra: Record<string, unknown> = {}) => ({
 });
 const eventIds: string[] = [];
 beforeAll(async () => {
+  await prisma.serviceSettings.update({where:{id:"default"},data:{offerClosingGifts:true}});
   vi.stubEnv("STRIPE_MODE", "test");
   vi.stubEnv("STRIPE_SECRET_KEY", "");
   for (const user of [agent, other, participant, client, coordinator])
@@ -122,6 +123,7 @@ beforeAll(async () => {
   });
 });
 afterAll(async () => {
+  await prisma.serviceSettings.update({where:{id:"default"},data:{offerClosingGifts:false}});
   await prisma.webhookReceipt.deleteMany({
     where: { eventId: { in: eventIds } },
   });

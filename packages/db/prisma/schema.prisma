@@ -952,3 +952,13 @@ model DigestCursor {
 
   @@id([recipientId, stream])
 }
+
+// Launch controls shared by marketing, intake, billing and portal presentation.
+model ServiceSettings {
+  id String @id @default("default")
+  offerClosingGifts Boolean @default(false)
+  weatherlyBusinessEmail String @default("ireland@weatherlytc.com")
+  htoBusinessEmail String @default("office@hometeamohio.com")
+  revision Int @default(1)
+  updatedAt DateTime @updatedAt
+}

@@ -1,3 +1,4 @@
+import { serviceSettings } from "@weatherly/platform/service-settings";
 import type { Express } from "express";
 import {
   createCreationReviewRouter,
@@ -89,7 +90,7 @@ export function mountFileWorkspace(app: Express) {
           where: { confirmedMatterId: matterId },
           select: { intakeId: true },
         });
-        if (review?.intakeId)
+        if (review?.intakeId && (await serviceSettings(tx)).offerClosingGifts)
           await tx.outboxJob.upsert({
             where: { idempotencyKey: `intake-gift:${review.intakeId}` },
             create: {

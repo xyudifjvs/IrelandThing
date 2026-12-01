@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./handoff-contracts": "./src/handoff-contracts/index.ts"
+    "./handoff-contracts": "./src/handoff-contracts/index.ts",
+    "./service-settings": "./src/service-settings.ts"
   }
 }

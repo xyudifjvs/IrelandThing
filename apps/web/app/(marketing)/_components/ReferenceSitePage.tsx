@@ -10,6 +10,7 @@ import { createPortal } from "react-dom";
 import { api } from "@weatherly/ui";
 import { completeSite, type CompleteSitePage } from "./complete-site-reference";
 import "./complete-site.css";
+import { serviceLevelsBody } from "./service-levels";
 type Result = { message: string; error?: boolean; id?: string };
 type Scheduling = { configured: boolean; eventUrl: string | null };
 export default function ReferenceSitePage({
@@ -27,6 +28,12 @@ export default function ReferenceSitePage({
       { content: string; requestId: string; receivedId?: string }
     >(),
   );
+  const [offerClosingGifts, setOfferClosingGifts] = useState(false);
+  useEffect(() => {
+    let live = true;
+    api<{offerClosingGifts: boolean}>("/api/v1/service-offerings").then(value => { if (live) setOfferClosingGifts(value.offerClosingGifts); }).catch(() => {});
+    return () => { live = false; };
+  }, []);
   const [results, setResults] = useState<Record<string, Result>>({}),
     [booking, setBooking] = useState(false),
     [scheduling, setScheduling] = useState<Scheduling | null>(null),
@@ -259,7 +266,7 @@ export default function ReferenceSitePage({
         ref={root}
         onSubmit={submit}
         onClick={click}
-        dangerouslySetInnerHTML={{ __html: source.body }}
+        dangerouslySetInnerHTML={{ __html: serviceLevelsBody(source.body, offerClosingGifts) }}
       />
       {Object.entries(hosts.status).map(([kind, host]) =>
         results[kind]

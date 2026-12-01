@@ -39,6 +39,7 @@ const receiptIds: string[] = [];
 const eventIds: string[] = [];
 
 beforeAll(async () => {
+  await prisma.serviceSettings.update({where:{id:"default"},data:{offerClosingGifts:true}});
   vi.stubEnv("STRIPE_MODE", "test");
   await prisma.user.createMany({
     data: [owner, agent].map(({ id, name, email, role }) => ({
@@ -54,6 +55,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  await prisma.serviceSettings.update({where:{id:"default"},data:{offerClosingGifts:false}});
   const orders = await prisma.paymentOrder.findMany({
     where: { matterId: { in: matterIds } },
     select: { id: true },

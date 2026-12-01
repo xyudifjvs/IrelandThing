@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as React from "react";
 import * as jsxRuntime from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -96,6 +96,14 @@ const render = (component: React.ComponentType<any>, props = {}) =>
   renderToStaticMarkup(React.createElement(component, props));
 
 describe("actual agent calendar views", () => {
+  beforeEach(() => {
+    // Keep the rendered month aligned with the November appointment fixtures.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-23T17:00:00Z"));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   it.each([
     ["/portal", "Files"],
     ["/portal/transactions/file", "Files"],

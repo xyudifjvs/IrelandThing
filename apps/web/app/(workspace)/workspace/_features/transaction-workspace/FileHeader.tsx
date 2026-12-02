@@ -153,6 +153,28 @@ export function FileHeader({
             >
               {businessLabel(file.business)}
             </span>
+            {file.business === "weatherly" &&
+              (file.packageCode === "essentials" ||
+              file.packageCode === "complete" ? (
+                <span
+                  className={styles.business}
+                  data-service={file.packageCode}
+                >
+                  {file.packageCode === "complete"
+                    ? "Contract to Close + Compliance"
+                    : "Contract to Close"}
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  className={`${styles.business} ${styles.serviceMissing}`}
+                  disabled={!canEdit || busy}
+                  aria-expanded={editing}
+                  onClick={() => setEditing(true)}
+                >
+                  Service not set
+                </button>
+              ))}
             {canEdit && (
               <button
                 type="button"

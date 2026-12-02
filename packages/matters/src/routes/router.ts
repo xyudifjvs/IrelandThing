@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { registerComplianceRoutes } from "../compliance/router";
 import {
   checklistPrivacyHeaders,
   registerChecklistShareRoutes,
@@ -45,6 +46,7 @@ export function createMattersRouter({
   router.post("/:id/confirm-file", ...reviewGuard, confirmFileHandler);
   registerChecklistShareRoutes(router);
   registerMatterPeopleRoutes(router);
+  registerComplianceRoutes(router);
   if (effects) registerFileLifecycleRoutes(router, effects);
   router.post("/:id/tasks/reorder", reorderTasksHandler);
   router.get("/", listMattersHandler);

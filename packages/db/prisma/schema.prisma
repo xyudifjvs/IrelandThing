@@ -166,6 +166,7 @@ model Matter {
   emailWork            EmailWork[]
   privateTodos         PrivateTodo[]
   htoClosing           HtoClosing?
+  compliance           MatterCompliance?
 
   @@index([agentId, stage])
   @@index([business, stage])
@@ -959,6 +960,15 @@ model ServiceSettings {
   offerClosingGifts Boolean @default(false)
   weatherlyBusinessEmail String @default("ireland@weatherlytc.com")
   htoBusinessEmail String @default("office@hometeamohio.com")
+  revision Int @default(1)
+  updatedAt DateTime @updatedAt
+}
+
+// Manual coordinator-only broker review, independent of timeline tasks and documents.
+model MatterCompliance {
+  matterId String @id
+  matter Matter @relation(fields: [matterId], references: [id], onDelete: Cascade)
+  state Json @default("{}")
   revision Int @default(1)
   updatedAt DateTime @updatedAt
 }

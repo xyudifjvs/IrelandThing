@@ -371,3 +371,23 @@
     margin-inline-start: 0;
   }
 }
+
+.serviceMissing {
+  border: 0;
+  background: #e6e3de;
+  color: var(--weatherly-color-secondary);
+  font-family: inherit;
+  cursor: pointer;
+}
+.serviceMissing:disabled {
+  cursor: default;
+}
+
+.complianceColumns {
+  grid-template-columns: minmax(798px, 1fr) minmax(255px, 0.37fr);
+}
+@container transaction-file (max-width:1080px) {
+  .columns.complianceColumns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

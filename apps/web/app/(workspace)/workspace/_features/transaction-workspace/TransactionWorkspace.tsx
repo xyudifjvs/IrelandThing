@@ -19,6 +19,7 @@ import { FileDocumentsPanel } from "../documents/FileDocumentsPanel";
 import { FileEmailWorkspace } from "../emails/FileEmailWorkspace";
 import { hasVersionedChecklist } from "../checklist/canonical-checklist-model";
 import { FileChecklist } from "./FileChecklist";
+import { FileCompliance } from "../compliance/FileCompliance";
 import { FileHeader } from "./FileHeader";
 import { FileSidebar } from "./FileSidebar";
 import {
@@ -244,7 +245,7 @@ function FileWorkspace({ id, actorId }: { id: string; actorId: string }) {
         <>
           <FileNavigation tab={tab} select={select} />
           <div
-            className={`${styles.columns} ${tab === "checklist" && hasVersionedChecklist(file) ? styles.checklistColumns : ""}`}
+            className={`${styles.columns} ${tab === "checklist" && hasVersionedChecklist(file) ? styles.checklistColumns : tab === "compliance" ? styles.complianceColumns : ""}`}
           >
             <div className={styles.content}>
               {fileTabs.map(({ id: panel }) => (
@@ -297,6 +298,12 @@ function FileWorkspace({ id, actorId }: { id: string; actorId: string }) {
                           stage={file.stage ?? ""}
                           uploads={documentUploads}
                           refresh={refresh}
+                        />
+                      )}
+                      {panel === "compliance" && (
+                        <FileCompliance
+                          key={`${id}:${file.side}`}
+                          matterId={id}
                         />
                       )}
                       {panel === "intake" && (

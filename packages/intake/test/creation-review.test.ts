@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@weatherly/db";
+import { processCreationExtraction } from "@weatherly/ai";
 import type { Principal } from "@weatherly/platform";
 import { applyReviewedFacts } from "@weatherly/matters";
 import { confirmFile } from "../../matters/src/commands/file-review";
@@ -135,6 +136,44 @@ async function document(input: {
 }
 
 describe("creation review", () => {
+  it("queues an extraction format accepted by the current worker", async () => {
+    const open = await startCreationReview(owner, { requestId: randomUUID() });
+    const pinned = await document({
+      createdById: owner.id,
+      creationReviewId: open.id,
+    });
+    await prisma.documentVersion.update({
+      where: { id: pinned.versionId },
+      data: {
+        processingStatus: "complete",
+        pages: [{ page: 1, text: "Synthetic signed contract" }],
+      },
+    });
+    const saved = await saveCreationReview(owner, open.id, {
+      expectedRevision: open.revision,
+      sources: [pinned],
+    });
+    const queued = await changeCreationExtraction(owner, open.id, {
+      expectedRevision: saved.revision,
+      action: "start",
+    });
+    let called = false;
+    await processCreationExtraction(
+      { reviewId: open.id, generation: queued.extraction.generation },
+      async (sources) => {
+        called = true;
+        expect(sources?.documents[0].pages[0].text).toBe(
+          "Synthetic signed contract",
+        );
+        return { status: "unavailable", reason: "provider_unavailable" };
+      },
+    );
+    expect(called).toBe(true);
+    expect((await readCreationReview(owner, open.id)).extraction.reason).toBe(
+      "provider_unavailable",
+    );
+  });
+
   it("opens one manual review per request, isolates it by actor and uses revision-checked edits", async () => {
     const request = { requestId: randomUUID() };
     const [first, second] = await Promise.all([

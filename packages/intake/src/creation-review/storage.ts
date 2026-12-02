@@ -1,4 +1,5 @@
 import { Prisma, prisma } from "@weatherly/db";
+import { creationPromptVersion } from "@weatherly/ai";
 import { audit, requireMatter } from "@weatherly/matters";
 import {
   assertCoordinator,
@@ -25,7 +26,6 @@ const includeIntake = { intake: true } as const;
 type StoredReview = Prisma.CreationReviewGetPayload<{
   include: typeof includeIntake;
 }>;
-const promptVersion = "creation-signed-terms-v1";
 const extractionTimeoutMs = 60_000;
 
 export async function ownedReview(
@@ -182,7 +182,7 @@ async function recordExtraction(
       reviewId,
       generation,
       sourceRefs: sources,
-      promptVersion,
+      promptVersion: creationPromptVersion,
       status: action === "start" ? "queued" : "skipped",
       finishedAt: action === "skip" ? new Date() : null,
     },

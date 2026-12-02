@@ -174,7 +174,22 @@ describe("creation contract extraction", () => {
           "express signed Remedies and Title Commitment terms",
         );
         return {
-          data: schema.parse(proposal),
+          data: schema.parse({
+            facts: [
+              {
+                key: "purchasePriceCents",
+                value: "33000000",
+                instant: "",
+                evidence: proposal.purchasePriceCents.evidence,
+              },
+            ],
+            dates: proposal.dates.map((date) => ({
+              ...date,
+              date: date.date.date,
+              instant: "",
+              rule: { kind: "none", offsets: [] },
+            })),
+          }),
           model: "synthetic/model",
           provider: "synthetic",
           usage: { promptTokens: 0, completionTokens: 0, costUsd: null },

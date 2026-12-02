@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { HttpError } from "@weatherly/platform";
+import { providerResponseSchema } from "./response-schema";
 
 export function aiConfigured() {
   return Boolean(
@@ -111,7 +112,7 @@ export async function generateStructured<T>(
       "AI_CONTEXT_LIMIT",
       "This material is too large for a single review. Split the document and review each part.",
     );
-  const schema = z.toJSONSchema(input.schema, { target: "draft-7" });
+  const schema = providerResponseSchema(input.schema);
   if (activeRequests >= 4)
     throw new HttpError(
       429,

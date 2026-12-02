@@ -1,6 +1,6 @@
 import { extractionDateKeySchema } from "./proposal";
 
-export const creationPromptVersion = "creation-signed-terms-v1";
+export const creationPromptVersion = "creation-signed-terms-v2";
 
 // The verbatim handoff is kept in prompts/creation-handoff-original.txt.
 export const creationRuntimePrompt = `Read the pinned U.S. residential purchase contract packet and return the requested structured proposals. Ireland reviews them before any transaction is created.

@@ -1,7 +1,12 @@
 import { HttpError } from "@weatherly/platform";
 import { generateStructured } from "../gateway";
 import { creationRuntimePrompt } from "./prompt";
-import { creationProposalSchema, normalizeCreationProposal } from "./proposal";
+import { normalizeCreationProposal } from "./proposal";
+import {
+  creationResponseSchema,
+  creationResponseInstructions,
+  decodeCreationResponse,
+} from "./response";
 import type { CreationSources } from "./source-bundle";
 
 export async function extractCreationProposal(
@@ -24,16 +29,19 @@ export async function extractCreationProposal(
     try {
       const result = await generate({
         purpose: "document_extraction",
-        instructions: creationRuntimePrompt,
+        instructions: `${creationRuntimePrompt}\n\n${creationResponseInstructions}`,
         data: sources,
-        schema: creationProposalSchema,
+        schema: creationResponseSchema,
         signal: deadline,
       });
       if (deadline.aborted)
         return { status: "unavailable", reason: "interrupted" } as const;
       return {
         status: "proposed",
-        proposal: normalizeCreationProposal(result.data, sources),
+        proposal: normalizeCreationProposal(
+          decodeCreationResponse(result.data),
+          sources,
+        ),
         model: result.model,
         provider: result.provider,
       } as const;

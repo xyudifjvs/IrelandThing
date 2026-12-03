@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { api } from "@weatherly/ui";
 import { useLiveData } from "../../../_components/useLiveData";
+import { CoordinatorContact } from "./CoordinatorContact";
 import { PortalPeople } from "./PortalPeople";
 import {
   feeStatus,
@@ -120,14 +121,7 @@ export function AgentSidebar({ file }: { file: PortalFile }) {
         </section>
       )}
       {file.stage !== "terminated" && <ClientLink matterId={file.id} />}
-      <section className={s.panel} aria-label="Your TC">
-        <h2>Your TC</h2>
-        <strong>Ireland Weatherly</strong>
-        <p>Weatherly Transaction Co.</p>
-        <a className={s.secondary} href="mailto:ireland@weatherlytc.com">
-          Email Ireland
-        </a>
-      </section>
+      <CoordinatorContact file={file} />
       <PortalPeople people={file.people || []} />
     </aside>
   );

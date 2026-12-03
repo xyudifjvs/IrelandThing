@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { PortalBrand, ClientFooter } from "./PortalBrand";
 import { PortalDocuments } from "./PortalDocuments";
 import { PortalTimeline } from "./PortalTimeline";
+import { CoordinatorContact } from "./CoordinatorContact";
 import { PortalPeople } from "./PortalPeople";
 import {
   closingTask,
@@ -140,6 +141,7 @@ export function ClientFile({
         client
         bearer={bearer}
       />
+      <CoordinatorContact file={file} />
       <PortalPeople people={file.people || []} client />
       <ClientFooter />
     </div>

@@ -2,6 +2,10 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { prisma } from "@weatherly/db";
 import type { Principal } from "@weatherly/platform";
+import {
+  createChecklistShare,
+  getPublicChecklist,
+} from "../src/checklist-sharing";
 import { getMatter } from "../src/projections/matters";
 const prefix = `portal-contact-${randomUUID()}`;
 const owner = {
@@ -25,6 +29,9 @@ const client: Principal = {
 };
 const files: string[] = [];
 beforeAll(async () => {
+  process.env.CREDENTIAL_ENCRYPTION_KEY = Buffer.alloc(32, 31).toString(
+    "base64",
+  );
   await prisma.user.createMany({
     data: [owner, agent, client].map(({ id, name, email, role }) => ({
       id,
@@ -121,3 +128,55 @@ it("uses the recorded confirming coordinator for older files and never picks an 
     await prisma.user.delete({ where: { id: other.id } });
   }
 });
+
+it.each(["buyer", "seller"] as const)(
+  "uses the HTO office contact for %s agent, client and shared timelines, including historical files",
+  async (side) => {
+    for (const checklistVersion of [null, 1]) {
+      const m = await file({
+        fileReview: { status: "confirmed", confirmedById: owner.id },
+      });
+      await prisma.matter.update({
+        where: { id: m.id },
+        data: { business: "hto", side, checklistVersion },
+      });
+      for (const actor of [agent, client]) {
+        const projected = await getMatter(actor, m.id);
+        expect(projected).toHaveProperty(
+          "businessEmail",
+          "office@hometeamohio.com",
+        );
+        if (actor.role === "client")
+          expect(projected).not.toHaveProperty("coordinatorEmail");
+        else
+          expect(projected).toHaveProperty(
+            "coordinatorEmail",
+            "office@hometeamohio.com",
+          );
+      }
+      const share = await createChecklistShare(
+        { ...owner, role: "coordinator", sessionId: prefix },
+        m.id,
+      );
+      const token = new URL(share.url).hash.slice(1);
+      const shared = await getPublicChecklist(token);
+      expect(shared.matter).toHaveProperty(
+        "businessEmail",
+        "office@hometeamohio.com",
+      );
+      expect(shared.matter).not.toHaveProperty("coordinatorEmail");
+      await prisma.matter.update({
+        where: { id: m.id },
+        data: { business: "weatherly" },
+      });
+      expect(await getMatter(client, m.id)).toHaveProperty(
+        "businessEmail",
+        "ireland@weatherlytc.com",
+      );
+      expect((await getPublicChecklist(token)).matter).toHaveProperty(
+        "businessEmail",
+        "ireland@weatherlytc.com",
+      );
+    }
+  },
+);

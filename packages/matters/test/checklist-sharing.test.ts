@@ -430,6 +430,7 @@ describe("canonical client checklist sharing", () => {
       "tasks",
     ]);
     expect(Object.keys(result.matter).sort()).toEqual([
+      "businessEmail",
       "closedOn",
       "id",
       "propertyAddress",

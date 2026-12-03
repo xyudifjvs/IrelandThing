@@ -290,10 +290,17 @@ export async function getMatter(actor: Principal, id: string) {
   );
   if (!matter || (actor.role === "client" && fileReviewPending(matter)))
     throw new HttpError(404, "MATTER_NOT_FOUND", "Matter not found");
-  const coordinatorEmail =
-    actor.role === "agent" ? await portalCoordinatorEmail(matter) : undefined;
-  const offerings = actor.role === "agent" ? await serviceSettings() : null;
-  const businessEmail = offerings ? (matter.business === "hto" ? offerings.htoBusinessEmail : offerings.weatherlyBusinessEmail) : undefined;
+  const offerings = actor.role !== "coordinator" ? await serviceSettings() : null;
+  const businessEmail = offerings
+    ? matter.business === "hto"
+      ? offerings.htoBusinessEmail
+      : offerings.weatherlyBusinessEmail
+    : undefined;
+  const coordinatorEmail = actor.role === "agent"
+    ? matter.business === "hto"
+      ? businessEmail
+      : await portalCoordinatorEmail(matter)
+    : undefined;
   const info = matter.details && typeof matter.details === "object" && !Array.isArray(matter.details) ? matter.details : {};
   const reference = info.referenceIntake as { variant?: string } | undefined;
   const hasCompliance = matter.packageCode === "complete" || info.complianceIncluded === true || (matter.business === "hto" && typeof reference?.variant === "string" && reference.variant.endsWith("-compliance"));
@@ -308,6 +315,7 @@ export async function getMatter(actor: Principal, id: string) {
       };
     const summary = {
       ...portalMatterSummary(matter),
+      businessEmail,
       closedOn: portalClosedDate(matter, matter.tasks, actor.role),
       tasks: canonicalPortalTimeline(matter.tasks, actor.role, {
         timeZone: matter.deadlineTimeZone,
@@ -366,6 +374,7 @@ export async function getMatter(actor: Principal, id: string) {
       : dates.deadlines;
   if (actor.role === "client")
     return {
+      businessEmail,
       id: matter.id,
       title: matter.title,
       propertyAddress: matter.propertyAddress,

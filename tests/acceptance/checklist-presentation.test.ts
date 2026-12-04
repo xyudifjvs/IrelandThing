@@ -261,7 +261,7 @@ describe("checklist presentation preserves saved deadline semantics", () => {
   });
 
   it.each([
-    ["2026-11-21", false, true],
+    ["2026-11-21", false, false],
     ["2026-11-22", false, true],
     ["2026-11-27", false, true],
     ["2026-11-28", false, false],
@@ -276,6 +276,49 @@ describe("checklist presentation preserves saved deadline semantics", () => {
       expect(html.includes('class="statusDot"')).toBe(dot);
     },
   );
+  it.each([
+    ["2026-11-21", "pending", "Overdue", "overdue", false],
+    ["2026-11-22", "pending", "Today", undefined, true],
+    ["2026-11-25", "pending", "In 3 days", undefined, true],
+    ["2026-11-21", "completed", "Done", "quietStatus", false],
+    ["2026-11-21", "signed", "Done", "quietStatus", false],
+    ["2026-11-21", "not_applicable", "Not needed", "quietStatus", false],
+    [null, "pending", "", undefined, false],
+  ])(
+    "renders only the overdue coordinator status for %s / %s",
+    (dueDate, status, label, style, dot) => {
+      const html = renderStep(task({ dueDate, status: status as string }));
+      const statusCell = html.match(/<td class="statusCell">(.*?)<\/td>/)?.[1];
+      expect(statusCell).toBeDefined();
+      expect(statusCell).toContain(`>${label}</span>`);
+      expect(statusCell!.includes('class="overdue"')).toBe(style === "overdue");
+      expect(statusCell!.includes('class="quietStatus"')).toBe(
+        style === "quietStatus",
+      );
+      expect(statusCell!.includes('class="statusDot"')).toBe(dot);
+    },
+  );
+  it("switches a past-due step to Done and back to Overdue without changing its other cells", () => {
+    const pending = renderStep(task({ dueDate: "2026-11-21" }));
+    const checked = renderStep(
+      task({ dueDate: "2026-11-21", status: "completed" }),
+    );
+    const unchecked = renderStep(
+      task({ dueDate: "2026-11-21", status: "pending" }),
+    );
+    expect(checked).toContain('class="quietStatus">Done</span>');
+    expect(pending).toContain('class="overdue">Overdue</span>');
+    expect(unchecked).toBe(pending);
+    for (const html of [pending, checked, unchecked])
+      expect(html).toContain('aria-label="Actions for Earnest Money Due"');
+    for (const html of [pending, checked, unchecked])
+      expect(html).toContain('class="dateValue">Nov 21</span>');
+    for (const className of ["stepCell", "detailsCell"]) {
+      const cell = (html: string) =>
+        html.match(new RegExp(`<td class="${className}">(.*?)</td>`))?.[1];
+      expect(cell(pending)).toBe(cell(checked));
+    }
+  });
   it("retains a completed step's date, wording and details without enabling a locked date", () => {
     const html = renderStep(task({ status: "completed" }));
     expect(html).toContain('data-status="complete"');

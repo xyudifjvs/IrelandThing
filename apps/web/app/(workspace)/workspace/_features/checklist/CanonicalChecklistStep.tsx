@@ -15,6 +15,7 @@ import {
   type ChecklistTaskRecord,
 } from "./canonical-checklist-model";
 import s from "./canonical-checklist.module.css";
+import portfolioStyles from "../portfolio/portfolio.module.css";
 import { dueDateParts, dueInDays, dueStatus } from "./checklist-presentation";
 import {
   checklistMoney,
@@ -91,7 +92,9 @@ export function CanonicalChecklistStep({
   const dateParts = dueDateParts(task.dueDate);
   const statusLabel = dueStatus(task.dueDate, done, now, timeZone);
   const daysAway = dueInDays(task.dueDate, now, timeZone);
-  const urgent = !done && !skipped && daysAway !== null && daysAway <= 5;
+  const overdue = !done && !skipped && daysAway !== null && daysAway < 0;
+  const urgent =
+    !done && !skipped && daysAway !== null && daysAway >= 0 && daysAway <= 5;
   const dueTime =
     due?.instant && timeZone
       ? new Intl.DateTimeFormat("en-US", {
@@ -289,8 +292,16 @@ export function CanonicalChecklistStep({
         </td>
         <td className={s.statusCell}>
           {urgent && <span className={s.statusDot} aria-hidden="true" />}
-          <span className={done || skipped ? s.quietStatus : undefined}>
-            {skipped ? "Not needed" : statusLabel}
+          <span
+            className={
+              done || skipped
+                ? s.quietStatus
+                : overdue
+                  ? portfolioStyles.overdue
+                  : undefined
+            }
+          >
+            {skipped ? "Not needed" : overdue ? "Overdue" : statusLabel}
           </span>
         </td>
         <td className={s.menuCell}>

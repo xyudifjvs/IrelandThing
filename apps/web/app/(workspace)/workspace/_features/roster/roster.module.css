@@ -252,3 +252,50 @@
   margin: 0 0 24px;
   line-height: 1.6;
 }
+
+.notesHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.notesHeader small,
+.note small,
+.filesSection summary small {
+  color: var(--weatherly-color-secondary);
+  font-size: var(--weatherly-type-small);
+}
+.noteInput {
+  min-height: 88px;
+  resize: vertical;
+}
+.note {
+  display: grid;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--weatherly-color-border);
+}
+.note p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.filesSection summary {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  cursor: pointer;
+  list-style: none;
+}
+.filesSection summary::-webkit-details-marker {
+  display: none;
+}
+.filesSection summary::before {
+  content: "▸";
+}
+.filesSection[open] summary::before {
+  content: "▾";
+}
+.filesSection summary small {
+  margin-left: auto;
+}

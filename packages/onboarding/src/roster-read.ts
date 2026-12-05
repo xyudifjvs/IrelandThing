@@ -30,6 +30,8 @@ type Candidate = {
   email: string | null;
   phone: string | null;
   brokerage: string | null;
+  team: string | null;
+  officeAddress: string | null;
   business: "hto" | "weatherly" | null;
   userId: string | null;
   agreementSentOn: string | null;
@@ -77,6 +79,8 @@ async function loadRoster(
             email: true,
             phone: true,
             brokerage: true,
+            team: true,
+            officeAddress: true,
             business: true,
             userId: true,
             agreementSentOn: true,
@@ -209,7 +213,12 @@ async function loadRoster(
   function legacyCandidate(
     record: { id: string; email: string; name: string; createdAt: Date },
     kind: LegacySource["kind"],
-    profile: { phone?: string; brokerage?: string | null } = {},
+    profile: {
+      phone?: string;
+      brokerage?: string | null;
+      team?: string;
+      officeAddress?: string;
+    } = {},
   ) {
     const email = normalizeRosterEmail(record.email);
     if (represented.has(email)) return;
@@ -220,6 +229,8 @@ async function loadRoster(
       email,
       phone: profile.phone || null,
       brokerage: profile.brokerage || null,
+      team: profile.team || null,
+      officeAddress: profile.officeAddress || null,
       business: "weatherly",
       userId: kind === "user" ? record.id : null,
       agreementSentOn: null,
@@ -239,6 +250,11 @@ async function loadRoster(
       if (!inquiry.rosterAgentId)
         legacyCandidate(inquiry, "inquiry", {
           phone: typeof fields.phone === "string" ? fields.phone : undefined,
+          team: typeof fields.team === "string" ? fields.team : undefined,
+          officeAddress:
+            typeof fields.officeAddress === "string"
+              ? fields.officeAddress
+              : undefined,
           brokerage:
             typeof fields.brokerage === "string" ? fields.brokerage : undefined,
         });

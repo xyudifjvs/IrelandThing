@@ -26,13 +26,33 @@ async function readProfile(userId: string) {
   });
   if (user.role !== "agent") return user;
   const roster = await prisma.rosterAgent.findFirst({
-    where: { userId: user.id, archivedAt: null },
-    select: { phone: true },
+    where: {
+      archivedAt: null,
+      OR: [
+        { userId: user.id },
+        {
+          userId: null,
+          normalizedEmail: user.email.toLowerCase(),
+          business: "weatherly",
+        },
+      ],
+    },
+    select: {
+      name: true,
+      brokerage: true,
+      phone: true,
+      team: true,
+      officeAddress: true,
+    },
   });
   return {
     ...user,
     ...(await getAgentMembership(user.id)),
+    name: roster?.name ?? user.name,
+    brokerage: roster ? roster.brokerage : user.brokerage,
     phone: roster?.phone ?? null,
+    team: roster?.team ?? null,
+    officeAddress: roster?.officeAddress ?? null,
   };
 }
 
@@ -65,11 +85,13 @@ export function registerProfileRoutes(r: Router) {
     "/profile",
     asyncHandler(async (req, res) => {
       const actor = principal(req);
-      const { phone, ...data } = z
+      const { phone, team, officeAddress, ...data } = z
         .object({
           name: z.string().trim().min(1).max(150).optional(),
           brokerage: z.string().max(250).nullable().optional(),
           phone: z.string().trim().max(60).nullable().optional(),
+          team: z.string().trim().max(250).nullable().optional(),
+          officeAddress: z.string().trim().max(1000).nullable().optional(),
         })
         .strict()
         .parse(req.body);
@@ -80,11 +102,16 @@ export function registerProfileRoutes(r: Router) {
           data,
           select: profileSelection,
         });
-        if (phone !== undefined && user.role !== "agent")
+        if (
+          (phone !== undefined ||
+            team !== undefined ||
+            officeAddress !== undefined) &&
+          user.role !== "agent"
+        )
           throw new HttpError(
             403,
             "FORBIDDEN",
-            "Only an agent can edit their roster phone.",
+            "Only an agent can edit their roster contact fields.",
           );
         if (user.role !== "agent") return;
         const linked = await tx.rosterAgent.findUnique({
@@ -96,12 +123,15 @@ export function registerProfileRoutes(r: Router) {
             data: {
               ...data,
               phone: phone === "" ? null : phone,
+              team: team === "" ? null : team,
+              officeAddress: officeAddress === "" ? null : officeAddress,
               revision: { increment: 1 },
             },
           });
           return;
         }
-        if (phone === undefined) return;
+        // Every agent profile edit uses the shared roster record.
+
         const existing = await tx.rosterAgent.findUnique({
           where: { normalizedEmail: email },
         });
@@ -118,9 +148,16 @@ export function registerProfileRoutes(r: Router) {
           );
         const fields = {
           userId: user.id,
-          name: user.name,
-          brokerage: user.brokerage,
-          phone: phone || null,
+          name: data.name ?? existing?.name ?? user.name,
+          brokerage:
+            data.brokerage !== undefined
+              ? data.brokerage
+              : (existing?.brokerage ?? user.brokerage),
+          ...(phone !== undefined ? { phone: phone || null } : {}),
+          ...(team !== undefined ? { team: team || null } : {}),
+          ...(officeAddress !== undefined
+            ? { officeAddress: officeAddress || null }
+            : {}),
         };
         if (existing)
           await tx.rosterAgent.update({

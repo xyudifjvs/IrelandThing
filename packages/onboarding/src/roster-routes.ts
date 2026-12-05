@@ -10,11 +10,60 @@ import {
   updateRosterAgent,
 } from "./roster-write";
 
+import {
+  listRosterNotes,
+  addRosterNote,
+  changeRosterNote,
+} from "./roster-notes";
+
 export function registerRosterRoutes(router: Router) {
   router.use("/roster", (_req, res, next) => {
     res.set("Cache-Control", "private, no-store");
     next();
   });
+  router.get(
+    "/roster/:id/notes",
+    asyncHandler(async (req, res) =>
+      res.json(await listRosterNotes(principal(req), String(req.params.id))),
+    ),
+  );
+  router.post(
+    "/roster/:id/notes",
+    asyncHandler(async (req, res) =>
+      res
+        .status(201)
+        .json(
+          await addRosterNote(principal(req), String(req.params.id), req.body),
+        ),
+    ),
+  );
+  router.patch(
+    "/roster/:id/notes/:noteId",
+    asyncHandler(async (req, res) =>
+      res.json(
+        await changeRosterNote(
+          principal(req),
+          String(req.params.id),
+          String(req.params.noteId),
+          req.body,
+        ),
+      ),
+    ),
+  );
+  router.delete(
+    "/roster/:id/notes/:noteId",
+    asyncHandler(async (req, res) =>
+      res.json(
+        await changeRosterNote(
+          principal(req),
+          String(req.params.id),
+          String(req.params.noteId),
+          req.body,
+          true,
+        ),
+      ),
+    ),
+  );
   router.get(
     "/roster",
     asyncHandler(async (req, res) =>

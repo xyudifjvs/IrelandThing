@@ -9,6 +9,8 @@ type Profile = {
   email: string;
   brokerage?: string | null;
   phone?: string | null;
+  team?: string | null;
+  officeAddress?: string | null;
 };
 
 export function AccountProfile({ agent }: { agent: boolean }) {
@@ -37,7 +39,12 @@ export function AccountProfile({ agent }: { agent: boolean }) {
                 name: String(fields.get("name")),
                 brokerage: String(fields.get("brokerage")),
                 ...(agent
-                  ? { phone: String(fields.get("phone")) || null }
+                  ? {
+                      phone: String(fields.get("phone")) || null,
+                      team: String(fields.get("team")) || null,
+                      officeAddress:
+                        String(fields.get("officeAddress")) || null,
+                    }
                   : {}),
               },
               "PATCH",
@@ -82,6 +89,29 @@ export function AccountProfile({ agent }: { agent: boolean }) {
                 maxLength={250}
               />
             </label>
+            {agent && (
+              <>
+                <label className={s.field}>
+                  Team (if applicable)
+                  <input
+                    name="team"
+                    className={s.input}
+                    defaultValue={profile.data.team || ""}
+                    maxLength={250}
+                  />
+                </label>
+                <label className={s.field}>
+                  Office address
+                  <input
+                    name="officeAddress"
+                    className={s.input}
+                    autoComplete="street-address"
+                    defaultValue={profile.data.officeAddress || ""}
+                    maxLength={1000}
+                  />
+                </label>
+              </>
+            )}
             {agent && (
               <label className={s.field}>
                 Phone

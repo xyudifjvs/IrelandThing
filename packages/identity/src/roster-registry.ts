@@ -34,7 +34,14 @@ export async function lockRosterEmail(
 
 export async function captureRosterLead(
   tx: Prisma.TransactionClient,
-  input: { email: string; name?: string; phone?: string; brokerage?: string },
+  input: {
+    email: string;
+    name?: string;
+    phone?: string;
+    brokerage?: string;
+    team?: string;
+    officeAddress?: string;
+  },
 ) {
   const email = await lockRosterEmail(tx, input.email);
   const existing = await tx.rosterAgent.findUnique({
@@ -43,6 +50,8 @@ export async function captureRosterLead(
   const name = input.name?.trim().slice(0, 150) || "";
   const phone = input.phone?.trim().slice(0, 60) || null;
   const brokerage = input.brokerage?.trim().slice(0, 250) || null;
+  const team = input.team?.trim().slice(0, 250) || null;
+  const officeAddress = input.officeAddress?.trim().slice(0, 1000) || null;
   if (!existing) {
     return tx.rosterAgent.create({
       data: {
@@ -51,16 +60,25 @@ export async function captureRosterLead(
         normalizedEmail: email,
         phone,
         brokerage,
+        team,
+        officeAddress,
         business: "weatherly",
       },
     });
   }
   const fields = {
-    ...((!existing.name || existing.name === email) && name ? { name } : {}),
-    ...(!existing.phone && phone ? { phone } : {}),
-    ...(!existing.brokerage && brokerage ? { brokerage } : {}),
+    ...(name ? { name } : {}),
+    ...(phone ? { phone } : {}),
+    ...(brokerage ? { brokerage } : {}),
+    ...(team ? { team } : {}),
+    ...(officeAddress ? { officeAddress } : {}),
   };
   if (!Object.keys(fields).length) return existing;
+  if (existing.userId && (name || brokerage))
+    await tx.user.updateMany({
+      where: { id: existing.userId, role: "agent" },
+      data: { ...(name ? { name } : {}), ...(brokerage ? { brokerage } : {}) },
+    });
   return tx.rosterAgent.update({
     where: { id: existing.id },
     data: { ...fields, revision: { increment: 1 } },

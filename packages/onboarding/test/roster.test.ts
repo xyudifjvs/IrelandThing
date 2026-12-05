@@ -201,6 +201,25 @@ it("binds only the invited HTO account, preserves file business, and keeps the W
     where: { id: created.body.id },
   });
   expect(agent.phone).toBe("555-0101");
+  const rosterValues = { name: "Shared roster name", phone: "555-0102", brokerage: "Shared brokerage", team: "Roster team", officeAddress: "123 Roster Office" };
+  await request(coordinator).patch(`/onboarding/roster/${agent.id}`).send({ ...rosterValues, expectedRevision: agent.revision }).expect(200);
+  const profile = await request(authenticated).get("/api/v1/profile").set("Cookie", cookie).expect(200);
+  expect(profile.body).toMatchObject(rosterValues);
+  const profileValues = { name: "Shared profile name", phone: "555-0103", brokerage: "Updated brokerage", team: "Profile team", officeAddress: "456 Profile Office" };
+  await request(authenticated).patch("/api/v1/profile").set("Cookie", cookie).send(profileValues).expect(200);
+  expect(await prisma.rosterAgent.findUniqueOrThrow({ where: { id: agent.id } })).toMatchObject(profileValues);
+  expect(await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).toMatchObject({ name: profileValues.name, brokerage: profileValues.brokerage });
+  const note = await request(coordinator).post(`/onboarding/roster/${agent.id}/notes`).send({ body: "Private synthetic coordinator context" }).expect(201);
+  for (const method of ["get", "post", "patch", "delete"] as const) {
+    const path = `/api/v1/onboarding/roster/${agent.id}/notes${["patch", "delete"].includes(method) ? `/${note.body.id}` : ""}`;
+    await request(authenticated)[method](path).set("Cookie", cookie).send({ body: "Unauthorized", expectedRevision: 1 }).expect(403);
+  }
+  for (const path of ["/api/v1/profile", "/api/v1/session"]) {
+    const visible = await request(authenticated).get(path).set("Cookie", cookie).expect(200);
+    expect(JSON.stringify(visible.body)).not.toContain("Private synthetic coordinator context");
+    expect(JSON.stringify(visible.body)).not.toContain(note.body.id);
+  }
+
   const roster = await request(coordinator)
     .get(`/onboarding/roster/${agent.id}`)
     .expect(200);
@@ -220,7 +239,7 @@ it("binds only the invited HTO account, preserves file business, and keeps the W
   await request(coordinator)
     .patch(`/onboarding/roster/${agent.id}`)
     .send({
-      expectedRevision: agent.revision,
+      expectedRevision: roster.body.revision,
       business: "weatherly",
     })
     .expect(200);

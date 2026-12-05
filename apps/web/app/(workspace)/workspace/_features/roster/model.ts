@@ -16,6 +16,8 @@ export type RosterEntry = {
   email: string | null;
   phone: string | null;
   brokerage: string | null;
+  team?: string | null;
+  officeAddress?: string | null;
   business: "hto" | "weatherly";
   revision: number | null;
   source: {

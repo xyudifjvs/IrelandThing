@@ -6,6 +6,7 @@ import { X } from "lucide-react";
 import { label, mutate, useData } from "../../_components/data";
 import s from "../../_components/workspace.module.css";
 import styles from "./roster.module.css";
+import { AgentNotes } from "./AgentNotes";
 import { AgentContactForm } from "./AgentContactForm";
 import { AgentSignupActions } from "./AgentSignupActions";
 import { useRosterConfirmation } from "./useRosterConfirmation";
@@ -144,6 +145,8 @@ function AgentProfile({
             <a href={`tel:${agent.phone}`}>{agent.phone}</a>
           </p>
         )}
+        <p>Team: {agent.team || "—"}</p>
+        <p>Office: {agent.officeAddress || "—"}</p>
         {agent.source ? (
           <button
             type="button"
@@ -185,6 +188,11 @@ function AgentProfile({
         </p>
       )}
 
+      <AgentNotes
+        agent={agent}
+        materialize={materialize}
+        onChanged={onChanged}
+      />
       <section className={styles.detailSection}>
         <h3>Sign-up</h3>
         {agent.business === "hto" ? (
@@ -365,9 +373,14 @@ function AgentProfile({
         </section>
       )}
 
-      <section className={styles.detailSection}>
-        <h3>Files</h3>
-        {agent.files.length ? (
+      {agent.files.length ? (
+        <details className={`${styles.detailSection} ${styles.filesSection}`}>
+          <summary>
+            <span>Files</span>
+            <small>
+              {agent.activeFileCount} active · {agent.closedFileCount} closed
+            </small>
+          </summary>
           <ul className={styles.fileList}>
             {agent.files.map((file) => (
               <li key={file.id}>
@@ -378,10 +391,15 @@ function AgentProfile({
               </li>
             ))}
           </ul>
-        ) : (
-          <p>No files yet.</p>
-        )}
-      </section>
+        </details>
+      ) : (
+        <section className={styles.detailSection}>
+          <div className={styles.notesHeader}>
+            <h3>Files</h3>
+            <small>No files yet</small>
+          </div>
+        </section>
+      )}
       {!!agent.inquiries.length && (
         <details className={styles.detailSection}>
           <summary>Inquiry history</summary>

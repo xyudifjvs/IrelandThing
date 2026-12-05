@@ -113,6 +113,8 @@ export async function createInquiry(input: unknown) {
         name: data.name,
         phone: data.payload.phone,
         brokerage: data.payload.brokerage,
+        team: data.payload.team,
+        officeAddress: data.payload.officeAddress,
       });
       await tx.inquiry.update({
         where: { id: inquiry.id },

@@ -152,7 +152,9 @@ export default function ReferenceSitePage({
           email: String(fields.get("email") || ""),
           kind: kind === "contact" ? "contact" : "information",
           payload: {
-            brokerage: "Howard Hanna",
+            brokerage: kind === "service_agreement"
+              ? String(fields.get("brokerage") || "")
+              : "Howard Hanna",
             ...(kind === "service_agreement"
               ? {
                   requestType: "service_agreement",

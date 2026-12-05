@@ -22,6 +22,8 @@ const profile = z.object({
   name,
   phone: phone.optional(),
   brokerage: brokerage.optional(),
+  team: z.string().trim().max(250).optional(),
+  officeAddress: z.string().trim().max(1000).optional(),
 });
 const createInput = profile
   .extend({ email: email.optional(), business })
@@ -231,6 +233,11 @@ export async function importRosterAgent(actor: Principal, raw: unknown) {
         profile?.brokerage ??
         (typeof payload.brokerage === "string" ? payload.brokerage : undefined),
       phone: typeof payload.phone === "string" ? payload.phone : undefined,
+      team: typeof payload.team === "string" ? payload.team : undefined,
+      officeAddress:
+        typeof payload.officeAddress === "string"
+          ? payload.officeAddress
+          : undefined,
     });
     if (row.archivedAt)
       throw new HttpError(

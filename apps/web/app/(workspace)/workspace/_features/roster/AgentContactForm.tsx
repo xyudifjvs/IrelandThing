@@ -32,6 +32,8 @@ export function AgentContactForm({
           name: String(values.get("name") || ""),
           phone: String(values.get("phone") || ""),
           brokerage: String(values.get("brokerage") || ""),
+          team: String(values.get("team") || ""),
+          officeAddress: String(values.get("officeAddress") || ""),
           business,
           ...(email && !agent?.email ? { email } : {}),
         };
@@ -100,6 +102,25 @@ export function AgentContactForm({
             autoComplete="organization"
             defaultValue={agent?.brokerage || ""}
             maxLength={250}
+          />
+        </label>
+        <label className={s.field}>
+          Team (if applicable)
+          <input
+            className={s.input}
+            name="team"
+            defaultValue={agent?.team || ""}
+            maxLength={250}
+          />
+        </label>
+        <label className={s.field}>
+          Office address
+          <input
+            className={s.input}
+            name="officeAddress"
+            autoComplete="street-address"
+            defaultValue={agent?.officeAddress || ""}
+            maxLength={1000}
           />
         </label>
         <label className={s.field}>

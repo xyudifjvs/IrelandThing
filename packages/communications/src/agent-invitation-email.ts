@@ -136,15 +136,12 @@ export async function sendQueuedAgentInvitation(
         signature: true,
         signatureFormat: true,
         signatureMode: true,
-        htoSignature: true,
-        htoSignatureFormat: true,
-        htoSignatureMode: true,
       },
     }),
     invite.rosterAgentId
       ? prisma.rosterAgent.findUnique({
           where: { id: invite.rosterAgentId },
-          select: { name: true, business: true },
+          select: { name: true },
         })
       : null,
     prisma.user.findUnique({
@@ -152,7 +149,9 @@ export async function sendQueuedAgentInvitation(
       select: { name: true },
     }),
   ]);
-  const selected = businessSignature(settings, roster?.business);
+  // The portal is a Weatherly product, regardless of the invitee’s business.
+  // Read the current setting at delivery time so later edits apply automatically.
+  const selected = businessSignature(settings, "weatherly");
   const signatureHtml =
     selected.format === "html"
       ? sanitizeSignatureHtml(selected.value)

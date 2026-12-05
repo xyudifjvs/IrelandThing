@@ -31,11 +31,10 @@ export function renderAgentInvitation({
   const [signatureName, ...signatureLines] = signed.split(/\r?\n/);
   const textSignatureHtml = `<strong>${escape(signatureName)}</strong>${signatureLines.map((line) => `<br>${escape(line)}`).join("")}`;
   const signatureBlock = signatureHtml?.trim()
-    ? `<div style="margin:0;overflow-wrap:anywhere">${sanitizeSignatureHtml(signatureHtml)}</div>`
+    ? `<div class="invitation-signature" style="margin:0;width:600px;min-width:600px;white-space:nowrap;overflow-wrap:normal;word-break:normal">${sanitizeSignatureHtml(signatureHtml)}</div>`
     : `<p style="margin:0;overflow-wrap:anywhere">${textSignatureHtml}</p>`;
   const origin = new URL(url).origin;
   const logo = new URL("/brand/handoffs/weatherly-wordmark.png", origin).href;
-  const mark = new URL("/brand/handoffs/weatherly-mark.png", origin).href;
   const introduction =
     "Thank you for choosing Weatherly Transaction Co. I've set up your agent portal, where you'll find every file we work on together: deadlines, documents and updates, all in one place.";
   const instruction =
@@ -59,8 +58,7 @@ export function renderAgentInvitation({
 <p style="margin:0 0 28px">${escape(instruction)}</p>
 <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#1e1c1a" style="border-radius:7px"><a class="invite-button" href="${escape(url)}" style="display:inline-block;padding:17px 26px;border:1px solid #1e1c1a;border-radius:7px;background:#1e1c1a;color:#ffffff;font-size:18px;font-weight:600;text-decoration:none">Accept your invitation</a></td></tr></table>
 <p style="margin:28px 0 30px;color:#625a52;font-size:16px">${escape(note)}</p>
-<p style="margin:0 0 12px">${escape(closing)}</p>
-<img src="${escape(mark)}" width="120" alt="" style="display:block;width:120px;height:auto;margin:0 0 8px">
+<p style="margin:0 0 16px">${escape(closing)}</p>
 ${signatureBlock}
 </td></tr></table></div></body></html>`;
   return { text, html };

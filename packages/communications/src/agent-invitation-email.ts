@@ -1,3 +1,5 @@
+import { businessSignature } from "./business-signature";
+import { sanitizeSignatureHtml, signaturePlainText } from "./signature-html";
 import { prisma, type Prisma } from "@weatherly/db";
 import {
   decryptSecret,
@@ -130,12 +132,19 @@ export async function sendQueuedAgentInvitation(
   const [settings, roster, account] = await Promise.all([
     prisma.mergeFieldSettings.findUnique({
       where: { ownerId: invite.invitedById },
-      select: { signature: true },
+      select: {
+        signature: true,
+        signatureFormat: true,
+        signatureMode: true,
+        htoSignature: true,
+        htoSignatureFormat: true,
+        htoSignatureMode: true,
+      },
     }),
     invite.rosterAgentId
       ? prisma.rosterAgent.findUnique({
           where: { id: invite.rosterAgentId },
-          select: { name: true },
+          select: { name: true, business: true },
         })
       : null,
     prisma.user.findUnique({
@@ -143,10 +152,18 @@ export async function sendQueuedAgentInvitation(
       select: { name: true },
     }),
   ]);
+  const selected = businessSignature(settings, roster?.business);
+  const signatureHtml =
+    selected.format === "html"
+      ? sanitizeSignatureHtml(selected.value)
+      : undefined;
   const message = renderAgentInvitation({
     url,
     name: roster?.name || account?.name,
-    signature: settings?.signature,
+    signature: signatureHtml
+      ? signaturePlainText(signatureHtml)
+      : selected.value,
+    signatureHtml,
   });
   const response = await service.fetch("https://api.resend.com/emails", {
     method: "POST",

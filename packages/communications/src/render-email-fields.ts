@@ -1,3 +1,4 @@
+import { plainEmailHtml } from "./email-body";
 import { createHash } from "node:crypto";
 import type { Principal } from "@weatherly/platform";
 import { assertCoordinator, HttpError } from "@weatherly/platform";
@@ -52,8 +53,22 @@ export async function renderEmailFields(
       "Choose a current template and refresh the preview.",
     );
   const hide = template ? hideNotNeededLines(template) : false;
+  const sourceFormat = bodyFormat;
+  if (
+    bodyFormat !== "html" &&
+    /\{\{\s*tc_signature\s*\}\}/.test(body) &&
+    fields.some((f) => f.key === "tc_signature" && f.preserveSignatureHtml)
+  )
+    bodyFormat = "html";
   const renderedSubject = replaceFieldText(subject, fields, true),
-    renderedBody = renderBodyFields(body, fields, hide, bodyFormat);
+    renderedBody = renderBodyFields(
+      sourceFormat !== "html" && bodyFormat === "html"
+        ? plainEmailHtml(body)
+        : body,
+      fields,
+      hide,
+      bodyFormat,
+    );
   if (/[\r\n]/.test(renderedSubject.output))
     throw new HttpError(
       422,
@@ -101,6 +116,7 @@ export async function renderEmailFields(
   return {
     subject: renderedSubject.output,
     body: renderedBody.output,
+    bodyFormat,
     previewBody: renderedBody.previewOutput,
     missingFields,
     unknownFields,
@@ -140,7 +156,9 @@ export async function validateAuthoredMergeFields(
     typeof asRecord(draft.details).templateId === "string"
       ? String(asRecord(draft.details).templateId)
       : undefined,
-    draft.bodyFormat,
+    typeof source.bodySourceFormat === "string"
+      ? source.bodySourceFormat
+      : draft.bodyFormat,
   );
   if (current.missingFields.length)
     throw new HttpError(

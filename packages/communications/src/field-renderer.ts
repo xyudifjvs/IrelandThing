@@ -1,3 +1,4 @@
+import { signatureBlock } from "./signature-html";
 import {
   escapedFieldHtml,
   sanitizeEmailHtml,
@@ -49,7 +50,9 @@ export function replaceFieldText(
       // Do not trim values: signatures and fixed text preserve their line breaks.
       return html
         ? field.htmlValue
-          ? sanitizeEmailHtml(field.htmlValue)
+          ? field.preserveSignatureHtml
+            ? signatureBlock(field.htmlValue)
+            : sanitizeEmailHtml(field.htmlValue)
           : escapedFieldHtml(field.value)
         : field.value;
     },

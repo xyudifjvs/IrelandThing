@@ -559,9 +559,23 @@ model MergeFieldSettings {
   name      String   @default("")
   signature String   @default("")
   signatureFormat String @default("plain")
+  signatureMode String @default("editor")
+  htoSignature String @default("")
+  htoSignatureFormat String @default("plain")
+  htoSignatureMode String @default("editor")
   reviewLink String  @default("")
   revision  Int      @default(1)
   updatedAt DateTime @updatedAt
+}
+
+model MergeFieldSignatureBackup {
+  ownerId String
+  business String
+  signature String
+  signatureFormat String
+  createdAt DateTime @default(now())
+
+  @@id([ownerId, business])
 }
 
 // Shared company instructions are keyed by an exact normalized company name.

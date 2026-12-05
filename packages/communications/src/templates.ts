@@ -339,7 +339,7 @@ export async function renderInDb(
       "TEMPLATE_GROUP_MISMATCH",
       "Select the template group matching this transaction’s side and designated package.",
     );
-  const bodyFormat = requestedFormat ?? template.bodyFormat;
+  let bodyFormat = requestedFormat ?? template.bodyFormat;
   const fields = await mergeFields(actor, matterId, db);
   const custom = await listCustomMergeFields(actor, db);
   const customKeys = new Set([
@@ -396,6 +396,17 @@ export async function renderInDb(
     }
     return result.output;
   };
+  if (
+    bodyFormat !== "html" &&
+    /\{\{\s*tc_signature\s*\}\}/.test(normalizeFieldCodes(template.body)) &&
+    renderFields.some(
+      (f) =>
+        f.key === "tc_signature" &&
+        "preserveSignatureHtml" in f &&
+        f.preserveSignatureHtml,
+    )
+  )
+    bodyFormat = "html";
   const subject = render(template.subject, missingSubjectFields),
     bodyResult = renderBodyFields(
       template.bodyFormat !== "html" && bodyFormat === "html"

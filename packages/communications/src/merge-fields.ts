@@ -15,6 +15,7 @@ export interface MergeField {
   status: "confirmed" | "unknown" | "ambiguous";
   sourceIds: string[];
   htmlValue?: string;
+  preserveSignatureHtml?: boolean;
   optionalBlank?: boolean;
   checklistNotNeeded?: boolean;
   dateDisplayText?: boolean;

@@ -1,3 +1,4 @@
+import { sanitizeSignatureHtml } from "./signature-html";
 const escape = (value: string) =>
   value.replace(
     /[&<>"']/g,
@@ -12,21 +13,26 @@ export const invitationFrom = "Ireland at Weatherly <ireland@weatherlytc.com>";
 export const invitationSignatureFallback =
   "Ireland Weatherly, Founder, Weatherly Transaction Co.";
 
-/** Saved merge-field signatures are plain text, just as in transaction templates. */
+/** Saved business signatures support rich text and preserved email HTML. */
 export function renderAgentInvitation({
   url,
   name,
   signature,
+  signatureHtml,
 }: {
   url: string;
   name?: string | null;
   signature?: string | null;
+  signatureHtml?: string;
 }) {
   const firstName = name?.trim().split(/\s+/)[0];
   const greeting = firstName ? `Hi ${firstName},` : "Hi there,";
   const signed = signature?.trim() || invitationSignatureFallback;
   const [signatureName, ...signatureLines] = signed.split(/\r?\n/);
-  const signatureHtml = `<strong>${escape(signatureName)}</strong>${signatureLines.map((line) => `<br>${escape(line)}`).join("")}`;
+  const textSignatureHtml = `<strong>${escape(signatureName)}</strong>${signatureLines.map((line) => `<br>${escape(line)}`).join("")}`;
+  const signatureBlock = signatureHtml?.trim()
+    ? `<div style="margin:0;overflow-wrap:anywhere">${sanitizeSignatureHtml(signatureHtml)}</div>`
+    : `<p style="margin:0;overflow-wrap:anywhere">${textSignatureHtml}</p>`;
   const origin = new URL(url).origin;
   const logo = new URL("/brand/handoffs/weatherly-wordmark.png", origin).href;
   const mark = new URL("/brand/handoffs/weatherly-mark.png", origin).href;
@@ -55,7 +61,7 @@ export function renderAgentInvitation({
 <p style="margin:28px 0 30px;color:#625a52;font-size:16px">${escape(note)}</p>
 <p style="margin:0 0 12px">${escape(closing)}</p>
 <img src="${escape(mark)}" width="120" alt="" style="display:block;width:120px;height:auto;margin:0 0 8px">
-<p style="margin:0;overflow-wrap:anywhere">${signatureHtml}</p>
+${signatureBlock}
 </td></tr></table></div></body></html>`;
   return { text, html };
 }

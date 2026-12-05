@@ -1,5 +1,5 @@
 "use client";
-import { RichEmailEditor } from "./RichEmailEditor";
+import { SignatureEditor } from "./SignatureEditor";
 
 import { useState } from "react";
 import { mutate, useData } from "../../_components/data";
@@ -22,6 +22,10 @@ type Configuration = {
     name: string;
     signature: string;
     signatureFormat?: "plain" | "html";
+    signatureMode?: "editor" | "html";
+    htoSignature?: string;
+    htoSignatureFormat?: "plain" | "html";
+    htoSignatureMode?: "editor" | "html";
     reviewLink: string;
     revision: number | null;
   };
@@ -280,6 +284,10 @@ export function BuiltinMergeFields() {
                 name: String(values.get("name")),
                 signature: String(values.get("signature")),
                 signatureFormat: "html",
+                signatureMode: String(values.get("signatureMode")),
+                htoSignature: String(values.get("htoSignature")),
+                htoSignatureFormat: "html",
+                htoSignatureMode: String(values.get("htoSignatureMode")),
                 reviewLink: String(values.get("reviewLink")),
                 expectedRevision: query.data!.settings.revision,
               },
@@ -299,17 +307,22 @@ export function BuiltinMergeFields() {
                 maxLength={150}
               />
             </label>
-            <div className={s.field}>
-              <span>Signature · {"{{tc_signature}}"}</span>
-              <RichEmailEditor
-                name="signature"
-                label="Signature"
-                defaultValue={query.data.settings.signature}
-                format={query.data.settings.signatureFormat}
-                signature
-                disabled={busy}
-              />
-            </div>
+            <SignatureEditor
+              name="signature"
+              label="Signature – Weatherly TC"
+              defaultValue={query.data.settings.signature}
+              format={query.data.settings.signatureFormat}
+              mode={query.data.settings.signatureMode}
+              disabled={busy}
+            />
+            <SignatureEditor
+              name="htoSignature"
+              label="Signature – Home Team Ohio"
+              defaultValue={query.data.settings.htoSignature || ""}
+              format={query.data.settings.htoSignatureFormat}
+              mode={query.data.settings.htoSignatureMode}
+              disabled={busy}
+            />
             <label className={s.field}>
               Review link · {"{{review_link}}"}
               <input

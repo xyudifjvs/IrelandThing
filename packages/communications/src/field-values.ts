@@ -1,3 +1,5 @@
+import { businessSignature } from "./business-signature";
+import { sanitizeSignatureHtml, signaturePlainText } from "./signature-html";
 import { emailHtmlText, sanitizeEmailHtml } from "./email-html";
 import type { Principal } from "@weatherly/platform";
 import { prisma } from "@weatherly/db";
@@ -369,11 +371,24 @@ export async function resolveMergeFields(
       return oldByKey.get(definition.key) ?? field(definition, null);
     }
     if (source.kind === "settings") {
-      if (source.key === "signature" && settings?.signatureFormat === "html") {
-        const html = sanitizeEmailHtml(settings.signature);
+      if (source.key === "signature") {
+        const selected = businessSignature(settings, matter.business);
+        if (selected.format !== "html")
+          return field(definition, selected.value, [actor.id]);
+        const designed =
+          selected.mode === "html" ||
+          /<(?:table|td|div)\b|<img[^>]+src=["']https?:/i.test(selected.value);
+        const html = designed
+          ? sanitizeSignatureHtml(selected.value)
+          : sanitizeEmailHtml(selected.value);
         return {
-          ...field(definition, emailHtmlText(html), [actor.id]),
+          ...field(
+            definition,
+            designed ? signaturePlainText(html) : emailHtmlText(html),
+            [actor.id],
+          ),
           htmlValue: html,
+          ...(designed ? { preserveSignatureHtml: true } : {}),
         };
       }
       return field(

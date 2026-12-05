@@ -169,7 +169,7 @@ export async function createDraft(
         cc: recipients.cc,
         subject: filled?.subject ?? data.subject,
         body: filled?.body ?? data.body,
-        bodyFormat: data.bodyFormat,
+        bodyFormat: filled?.bodyFormat ?? data.bodyFormat,
         attachmentIds: data.attachmentIds,
         status: "draft",
         details: {
@@ -177,6 +177,7 @@ export async function createDraft(
             ? {
                 subjectSource: data.subject,
                 bodySource: data.body,
+                bodySourceFormat: data.bodyFormat,
                 fingerprint: filled.fingerprint,
                 values: data.templateValues || {},
               }
@@ -362,7 +363,13 @@ export async function updateDraft(
       data: {
         ...patch,
         ...(workItemId ? { workItemId } : {}),
-        ...(filled ? { subject: filled.subject, body: filled.body } : {}),
+        ...(filled
+          ? {
+              subject: filled.subject,
+              body: filled.body,
+              bodyFormat: filled.bodyFormat,
+            }
+          : {}),
         to: recipients.to,
         cc: recipients.cc,
         details: {
@@ -373,6 +380,7 @@ export async function updateDraft(
                   ? {
                       subjectSource,
                       bodySource,
+                      bodySourceFormat: patch.bodyFormat ?? old.bodyFormat,
                       fingerprint: filled.fingerprint,
                       values: templateValues,
                     }

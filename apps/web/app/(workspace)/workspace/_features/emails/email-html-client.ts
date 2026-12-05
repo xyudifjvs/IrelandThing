@@ -1,9 +1,11 @@
 import createDOMPurify from "dompurify";
+import { protectSignatureBlocks } from "../../../../../../../packages/communications/src/signature-html";
 import { validSignatureImage } from "../../../../../../../packages/communications/src/email-body";
 
 /** Paste and preview cleanup; the API independently sanitizes before storage/send. */
 export function cleanEditorHtml(source: string, paste = false) {
   if (typeof window === "undefined") return "";
+  const blocks = protectSignatureBlocks(source);
   const purifier = createDOMPurify(window);
   purifier.addHook("uponSanitizeAttribute", (node, data) => {
     if (
@@ -13,7 +15,7 @@ export function cleanEditorHtml(source: string, paste = false) {
     )
       data.keepAttr = false;
   });
-  const clean = purifier.sanitize(source, {
+  const clean = purifier.sanitize(blocks.masked, {
     ALLOWED_TAGS: [
       "p",
       "div",
@@ -122,5 +124,5 @@ export function cleanEditorHtml(source: string, paste = false) {
     fragment.append(value.slice(start));
     node.replaceWith(fragment);
   }
-  return root.innerHTML;
+  return blocks.restore(root.innerHTML);
 }

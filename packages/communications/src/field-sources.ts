@@ -1,4 +1,4 @@
-import { sanitizeEmailHtml } from "./email-html";
+import { sanitizeSignatureHtml } from "./signature-html";
 import { MAX_EMAIL_HTML } from "./email-body";
 import { z } from "zod";
 import { prisma, type Prisma } from "@weatherly/db";
@@ -191,6 +191,11 @@ export async function mergeFieldConfiguration(actor: Principal) {
     settings: settings ?? {
       name: actor.name,
       signature: "",
+      signatureFormat: "plain",
+      signatureMode: "editor",
+      htoSignature: "",
+      htoSignatureFormat: "plain",
+      htoSignatureMode: "editor",
       reviewLink: "",
       revision: null,
     },
@@ -240,6 +245,10 @@ export async function saveMergeSettings(actor: Principal, raw: unknown) {
       name: z.string().trim().min(1).max(150),
       signature: z.string().max(MAX_EMAIL_HTML),
       signatureFormat: z.enum(["plain", "html"]).default("plain"),
+      signatureMode: z.enum(["editor", "html"]).optional(),
+      htoSignature: z.string().max(MAX_EMAIL_HTML).optional(),
+      htoSignatureFormat: z.enum(["plain", "html"]).optional(),
+      htoSignatureMode: z.enum(["editor", "html"]).optional(),
       reviewLink: z.union([
         z.literal(""),
         z.url().refine((value) => /^https?:\/\//.test(value)),
@@ -260,7 +269,12 @@ export async function saveMergeSettings(actor: Principal, raw: unknown) {
         "Settings changed. Refresh and try again.",
       );
     if (input.signatureFormat === "html")
-      input.signature = sanitizeEmailHtml(input.signature);
+      input.signature = sanitizeSignatureHtml(input.signature);
+    if (
+      input.htoSignature !== undefined &&
+      (input.htoSignatureFormat ?? old?.htoSignatureFormat) === "html"
+    )
+      input.htoSignature = sanitizeSignatureHtml(input.htoSignature);
     const { expectedRevision: _, ...data } = input;
     const row = old
       ? await tx.mergeFieldSettings.update({

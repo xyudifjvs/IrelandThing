@@ -1,4 +1,8 @@
 import sanitizeHtml from "sanitize-html";
+import {
+  protectSignatureBlocks,
+  expandSignatureBlocks,
+} from "./signature-html";
 import { parseDocument } from "htmlparser2";
 import serialize from "dom-serializer";
 import { isTag } from "domhandler";
@@ -11,64 +15,71 @@ import {
 
 /** One deliberately small HTML vocabulary for stored, previewed and sent emails. */
 export function sanitizeEmailHtml(html: string, preview = false) {
-  return sanitizeHtml(html, {
-    allowedTags: [
-      "p",
-      "br",
-      "strong",
-      "em",
-      "u",
-      "ul",
-      "ol",
-      "li",
-      "a",
-      "h2",
-      "span",
-      "img",
-      ...(preview ? ["mark"] : []),
-    ],
-    allowedAttributes: {
-      a: ["href"],
-      span: ["style"],
-      img: ["src", "alt", "width"],
-    },
-    allowedSchemes: ["https", "http", "mailto", "tel"],
-    allowedSchemesByTag: { img: ["data"] },
-    allowProtocolRelative: false,
-    parseStyleAttributes: false,
-    nestingLimit: 30,
-    transformTags: {
-      b: "strong",
-      i: "em",
-      div: "p",
-      h1: "h2",
-      h3: "h2",
-      h4: "h2",
-      h5: "h2",
-      h6: "h2",
-      span: (_tag, attrs) => ({
-        tagName: "span",
-        attribs: /^(?:\s*font-size\s*:\s*18px\s*;?\s*)$/.test(attrs.style || "")
-          ? { style: "font-size:18px" }
-          : ({} as Record<string, string>),
-      }),
-      img: (_tag, attrs) => ({
-        tagName: "img",
-        attribs: {
-          src: validSignatureImage(attrs.src || "") ? attrs.src : "",
-          alt: (attrs.alt || "Signature").slice(0, 160),
-          width: String(
-            Math.max(40, Math.min(600, Number.parseInt(attrs.width) || 240)),
-          ),
-        },
-      }),
-    },
-    exclusiveFilter: (frame) => frame.tag === "img" && !frame.attribs.src,
-  });
+  const blocks = protectSignatureBlocks(html);
+  return blocks.restore(
+    sanitizeHtml(blocks.masked, {
+      allowedTags: [
+        "p",
+        "br",
+        "strong",
+        "em",
+        "u",
+        "ul",
+        "ol",
+        "li",
+        "a",
+        "h2",
+        "span",
+        "img",
+        ...(preview ? ["mark"] : []),
+      ],
+      allowedAttributes: {
+        a: ["href"],
+        span: ["style"],
+        img: ["src", "alt", "width"],
+      },
+      allowedSchemes: ["https", "http", "mailto", "tel"],
+      allowedSchemesByTag: { img: ["data"] },
+      allowProtocolRelative: false,
+      parseStyleAttributes: false,
+      nestingLimit: 30,
+      transformTags: {
+        b: "strong",
+        i: "em",
+        div: "p",
+        h1: "h2",
+        h3: "h2",
+        h4: "h2",
+        h5: "h2",
+        h6: "h2",
+        span: (_tag, attrs) => ({
+          tagName: "span",
+          attribs: /^(?:\s*font-size\s*:\s*18px\s*;?\s*)$/.test(
+            attrs.style || "",
+          )
+            ? { style: "font-size:18px" }
+            : ({} as Record<string, string>),
+        }),
+        img: (_tag, attrs) => ({
+          tagName: "img",
+          attribs: {
+            src: validSignatureImage(attrs.src || "") ? attrs.src : "",
+            alt: (attrs.alt || "Signature").slice(0, 160),
+            width: String(
+              Math.max(40, Math.min(600, Number.parseInt(attrs.width) || 240)),
+            ),
+          },
+        }),
+      },
+      exclusiveFilter: (frame) => frame.tag === "img" && !frame.attribs.src,
+    }),
+  );
 }
 
 export function emailHtmlText(html: string) {
-  const root = parseDocument(sanitizeEmailHtml(html));
+  const safe = sanitizeEmailHtml(html);
+  const blocks = protectSignatureBlocks(safe);
+  const root = parseDocument(blocks.masked);
   function text(node: (typeof root.children)[number]): string {
     if (!isTag(node))
       return "data" in node
@@ -93,9 +104,8 @@ export function emailHtmlText(html: string) {
     }
     return content + (["p", "h2", "ul", "ol"].includes(node.name) ? "\n" : "");
   }
-  return root.children
-    .map(text)
-    .join("")
+  return blocks
+    .restoreText(root.children.map(text).join(""))
     .replace(/\n{3,}/g, "\n\n")
     .trimEnd();
 }
@@ -106,7 +116,8 @@ export function omitHtmlFieldLines(
   skipped: Set<string>,
   canonical: (key: string) => string,
 ) {
-  const root = parseDocument(sanitizeEmailHtml(html));
+  const blocks = protectSignatureBlocks(sanitizeEmailHtml(html));
+  const root = parseDocument(blocks.masked);
   const contains = (text: string) =>
     [...text.matchAll(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g)].some((m) =>
       skipped.has(canonical(m[1])),
@@ -148,7 +159,7 @@ export function omitHtmlFieldLines(
       removeElement(node);
   }
   for (const node of [...root.children]) walk(node);
-  return serialize(root);
+  return blocks.restore(serialize(root));
 }
 
 export function emailMimeContent(
@@ -160,7 +171,7 @@ export function emailMimeContent(
     format === "html" ? sanitizeEmailHtml(body) : plainEmailHtml(body);
   return {
     text: format === "html" ? emailHtmlText(content) : body,
-    html: `<!doctype html><html lang="en" dir="ltr"><head><meta charset="utf-8"><title>${escapeEmailText(subject)}</title></head><body><div lang="en" dir="ltr">${content}</div></body></html>`,
+    html: `<!doctype html><html lang="en" dir="ltr"><head><meta charset="utf-8"><title>${escapeEmailText(subject)}</title></head><body><div lang="en" dir="ltr">${expandSignatureBlocks(content)}</div></body></html>`,
     attachDataUrls: true,
   };
 }

@@ -16,6 +16,12 @@ import {
   validSignatureImage,
 } from "../../../../../../../packages/communications/src/email-body";
 import { useData } from "../../_components/data";
+import {
+  signatureBlockTag,
+  sanitizeSignatureHtml,
+} from "../../../../../../../packages/communications/src/signature-html";
+import { SignaturePreview, signaturePreviewDocument } from "./SignaturePreview";
+import { hasSignatureBlocks } from "../../../../../../../packages/communications/src/signature-html";
 import { cleanEditorHtml } from "./email-html-client";
 import s from "./RichEmailEditor.module.css";
 
@@ -56,6 +62,49 @@ const MergeToken = TiptapNode.create({
     ];
   },
 });
+// Designed signatures are atomic: editing surrounding text cannot flatten them.
+const DesignedSignature = TiptapNode.create({
+  name: "designedSignature",
+  group: "block",
+  atom: true,
+  addAttributes() {
+    return {
+      source: {
+        default: "",
+        parseHTML: (element) => element.getAttribute("data-source") || "",
+      },
+    };
+  },
+  parseHTML() {
+    return [{ tag: `${signatureBlockTag}[data-source]` }];
+  },
+  renderHTML({ node }) {
+    return [signatureBlockTag, { "data-source": node.attrs.source }];
+  },
+  renderText({ node }) {
+    return "";
+  },
+  addNodeView() {
+    return ({ node }) => {
+      const dom = document.createElement("div");
+      let html = "";
+      try {
+        html = sanitizeSignatureHtml(
+          decodeURIComponent(String(node.attrs.source)),
+        );
+      } catch {}
+      // Iframe isolation also prevents signature CSS and links affecting the editor.
+      const frame = document.createElement("iframe");
+      frame.title = "Email signature";
+      frame.setAttribute("sandbox", "");
+      frame.style.cssText = "width:100%;height:230px;border:0;background:white";
+      frame.srcdoc = signaturePreviewDocument(html);
+      dom.append(frame);
+      return { dom, ignoreMutation: () => true };
+    };
+  },
+});
+
 const SignatureImage = Image.extend({
   addAttributes() {
     return {
@@ -133,6 +182,7 @@ export function RichEmailEditor({
       TextStyle,
       FontSize,
       MergeToken,
+      DesignedSignature,
       SignatureImage.configure({ allowBase64: true, inline: true }),
     ],
     content:
@@ -395,6 +445,8 @@ export function RichEmailPreview({ html }: { html: string }) {
   useEffect(() => {
     setClean(cleanEditorHtml(html));
   }, [html]);
+  if (hasSignatureBlocks(html))
+    return <SignaturePreview html={html} title="Email preview" />;
   return (
     <div className={s.preview} dangerouslySetInnerHTML={{ __html: clean }} />
   );

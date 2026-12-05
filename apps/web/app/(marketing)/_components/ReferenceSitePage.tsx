@@ -108,6 +108,8 @@ export default function ReferenceSitePage({
     event.preventDefault();
     if (active.current) return;
     const kind = form.dataset.referenceForm;
+    // The retired onboarding information form must no longer create submissions.
+    if (page === "onboarding" && kind === "information") return;
     if (kind === "login" && loginChallenge.current) return;
     const fields = new FormData(form),
       controls = [

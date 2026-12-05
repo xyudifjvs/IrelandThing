@@ -91,3 +91,13 @@
   .weatherly-complete-site .coming-columns > div { padding:0; }
   .weatherly-complete-site .coming-columns > div + div { border-left:0; border-top:1px solid #E6DCCD; padding:22px 0 0; }
 }
+
+/* Three centered onboarding steps; scoped to this page's step row. */
+.weatherly-complete-site .weatherly-onboarding-steps {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 600px) {
+  .weatherly-complete-site .weatherly-onboarding-steps {
+    grid-template-columns: 1fr;
+  }
+}

@@ -337,7 +337,26 @@ model IntakeSubmission {
   @@index([userId, createdAt, id])
 }
 
+model ServiceAgreementEmail {
+  inquiryId String @id
+  ownerId String?
+  state String @default("waiting")
+  queuedAt DateTime?
+  attemptedAt DateTime?
+  acceptedAt DateTime?
+  providerMessageId String?
+  encryptedSnapshot String?
+  errorCode String?
+  revision Int @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  inquiry Inquiry @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, state, createdAt])
+}
+
 model Inquiry {
+  agreementEmail ServiceAgreementEmail?
   id        String   @id @default(cuid())
   name      String
   email     String
@@ -563,6 +582,7 @@ model MergeFieldSettings {
   htoSignature String @default("")
   htoSignatureFormat String @default("plain")
   htoSignatureMode String @default("editor")
+  serviceAgreementLink String @default("")
   reviewLink String  @default("")
   revision  Int      @default(1)
   updatedAt DateTime @updatedAt

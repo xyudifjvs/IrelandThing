@@ -1,4 +1,5 @@
 "use client";
+import { AgreementEmailRequests } from "./AgreementEmailRequests";
 import { SignatureEditor } from "./SignatureEditor";
 
 import { useState } from "react";
@@ -26,6 +27,7 @@ type Configuration = {
     htoSignature?: string;
     htoSignatureFormat?: "plain" | "html";
     htoSignatureMode?: "editor" | "html";
+    serviceAgreementLink?: string;
     reviewLink: string;
     revision: number | null;
   };
@@ -288,6 +290,9 @@ export function BuiltinMergeFields() {
                 htoSignature: String(values.get("htoSignature")),
                 htoSignatureFormat: "html",
                 htoSignatureMode: String(values.get("htoSignatureMode")),
+                serviceAgreementLink: String(
+                  values.get("serviceAgreementLink") || "",
+                ),
                 reviewLink: String(values.get("reviewLink")),
                 expectedRevision: query.data!.settings.revision,
               },
@@ -322,6 +327,18 @@ export function BuiltinMergeFields() {
               format={query.data.settings.htoSignatureFormat}
               mode={query.data.settings.htoSignatureMode}
               disabled={busy}
+            />
+            <label className={s.field} id="service-agreement-link">
+              Service agreement link · {"{{service_agreement_link}}"}
+              <input
+                className={s.input}
+                type="url"
+                name="serviceAgreementLink"
+                defaultValue={query.data.settings.serviceAgreementLink || ""}
+              />
+            </label>
+            <AgreementEmailRequests
+              key={`agreements:${query.data.settings.revision}`}
             />
             <label className={s.field}>
               Review link · {"{{review_link}}"}

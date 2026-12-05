@@ -1,3 +1,7 @@
+import {
+  serviceAgreementEmailTopic,
+  sendQueuedServiceAgreement,
+} from "./service-agreement-email";
 import { z } from "zod";
 import { simpleParser } from "mailparser";
 import { prisma, Prisma } from "@weatherly/db";
@@ -679,6 +683,8 @@ export function createCommunicationJobHandlers(
     return { providerMessageId: result.id };
   }
   return {
+    [serviceAgreementEmailTopic]: (payload: unknown) =>
+      sendQueuedServiceAgreement(service, payload),
     "gmail.sync": sync,
     "gmail.send": (payload: unknown) => sendGmailJob(service, store, payload),
     "gmail.renew": renew,

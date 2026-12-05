@@ -6,6 +6,7 @@ import { X } from "lucide-react";
 import { label, mutate, useData } from "../../_components/data";
 import s from "../../_components/workspace.module.css";
 import styles from "./roster.module.css";
+import { AgreementEmailRequests } from "../emails/AgreementEmailRequests";
 import { AgentNotes } from "./AgentNotes";
 import { AgentContactForm } from "./AgentContactForm";
 import { AgentSignupActions } from "./AgentSignupActions";
@@ -188,6 +189,7 @@ function AgentProfile({
         </p>
       )}
 
+      {!agent.source && <AgreementEmailRequests rosterAgentId={agent.id} />}
       <AgentNotes
         agent={agent}
         materialize={materialize}

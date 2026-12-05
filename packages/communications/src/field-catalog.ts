@@ -32,7 +32,10 @@ export type FieldSource =
         | "brokerage"
         | "contact_info";
     }
-  | { kind: "settings"; key: "name" | "signature" | "reviewLink" }
+  | {
+      kind: "settings";
+      key: "name" | "signature" | "reviewLink" | "serviceAgreementLink";
+    }
   | {
       kind: "transaction";
       property:
@@ -193,6 +196,13 @@ export const fieldCatalog: FieldDefinition[] = workbook
 
 // Distinct existing fields remain available alongside the workbook's renamed fields.
 export const historicalFields: FieldDefinition[] = [
+  {
+    key: "service_agreement_link",
+    label: "Service agreement link",
+    comesFrom: "Settings · Service agreement link",
+    side: "both",
+    source: { kind: "settings", key: "serviceAgreementLink" },
+  },
   {
     key: "recipient_name",
     label: "Recipient greeting name (per email)",

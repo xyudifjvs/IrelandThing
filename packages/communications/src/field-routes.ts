@@ -1,3 +1,7 @@
+import {
+  agreementRequests,
+  queueWaitingAgreements,
+} from "./service-agreement-email";
 import type { Router } from "express";
 import { z } from "zod";
 import { asyncHandler, principal } from "@weatherly/platform";
@@ -12,6 +16,25 @@ import {
 import { renderEmailFields } from "./render-email-fields";
 
 export function registerMergeFieldRoutes(router: Router) {
+  router.get(
+    "/agreement-requests",
+    asyncHandler(async (req, res) =>
+      res
+        .set("Cache-Control", "private, no-store")
+        .json(
+          await agreementRequests(
+            principal(req),
+            z.string().optional().parse(req.query.rosterAgentId),
+          ),
+        ),
+    ),
+  );
+  router.post(
+    "/agreement-requests/send",
+    asyncHandler(async (req, res) =>
+      res.json(await queueWaitingAgreements(principal(req), req.body)),
+    ),
+  );
   router.get(
     "/field-configuration",
     asyncHandler(async (req, res) =>

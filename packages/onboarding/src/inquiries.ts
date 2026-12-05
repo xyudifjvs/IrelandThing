@@ -1,3 +1,4 @@
+import { captureServiceAgreementRequest } from "../../communications/src/service-agreement-email";
 import type { Router } from "express";
 import { z } from "zod";
 import { prisma, Prisma } from "@weatherly/db";
@@ -121,6 +122,8 @@ export async function createInquiry(input: unknown) {
         data: { rosterAgentId: agent.id },
       });
     }
+    if (data.payload.requestType === "service_agreement")
+      await captureServiceAgreementRequest(tx, inquiry.id);
     return { id: inquiry.id, status: "received" };
   });
 }

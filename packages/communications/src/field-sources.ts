@@ -197,6 +197,7 @@ export async function mergeFieldConfiguration(actor: Principal) {
       htoSignatureFormat: "plain",
       htoSignatureMode: "editor",
       reviewLink: "",
+      serviceAgreementLink: "",
       revision: null,
     },
     companies,
@@ -249,6 +250,12 @@ export async function saveMergeSettings(actor: Principal, raw: unknown) {
       htoSignature: z.string().max(MAX_EMAIL_HTML).optional(),
       htoSignatureFormat: z.enum(["plain", "html"]).optional(),
       htoSignatureMode: z.enum(["editor", "html"]).optional(),
+      serviceAgreementLink: z
+        .union([
+          z.literal(""),
+          z.url().refine((value) => /^https?:\/\//.test(value)),
+        ])
+        .optional(),
       reviewLink: z.union([
         z.literal(""),
         z.url().refine((value) => /^https?:\/\//.test(value)),

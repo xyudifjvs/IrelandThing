@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import s from "./marketing.module.css";
 export { pages } from "./MarketingHeader";
 import MarketingHeader from "./MarketingHeader";
+import { FooterLicense } from "./FooterLicense";
 import chrome from "./reference-marketing.module.css";
 export function MarketingShell({ children }: { children: ReactNode }) {
   return (
@@ -20,6 +21,8 @@ export function MarketingShell({ children }: { children: ReactNode }) {
           <a href="mailto:ireland@weatherlytc.com">ireland@weatherlytc.com</a>
           <a href="tel:+14193665265">419-366-5265</a>
         </div>
+        <hr className={chrome.footerDivider} />
+        <FooterLicense />
         <p className={chrome.copyright}>© 2026 Weatherly Transaction Co.</p>
       </footer>
     </div>

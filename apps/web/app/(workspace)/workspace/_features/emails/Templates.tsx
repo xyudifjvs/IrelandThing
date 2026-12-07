@@ -1,4 +1,5 @@
 "use client";
+import { complianceEmailStepKey } from "../../../../../../../packages/matters/src/compliance/model";
 import { RichEmailEditor } from "./RichEmailEditor";
 
 import { useState } from "react";
@@ -13,14 +14,12 @@ import { AvailableFieldCodes } from "./AvailableFieldCodes";
 import { clientTemplateDefault } from "../../../../../../../packages/communications/src/template-line-policy";
 
 const templateGroups = [
-  ["buyer_ctc", "Buyer · Contract to Close"],
-  ["seller_ctc", "Seller · Contract to Close"],
-  ["buyer_compliance", "Buyer · Contract to Close + Compliance"],
-  ["seller_compliance", "Seller · Contract to Close + Compliance"],
+  ["buyer", "Buyer"],
+  ["seller", "Seller"],
 ] as const;
 
 export function Templates() {
-  const [selectedGroup, setSelectedGroup] = useState("buyer_ctc");
+  const [selectedGroup, setSelectedGroup] = useState("buyer");
   const q = useData<Template[]>("/api/v1/communications/templates");
   const [selected, setSelected] = useState<Template | null>(null);
   const [creating, setCreating] = useState(false),
@@ -43,16 +42,22 @@ export function Templates() {
       ? linePolicy.value
       : (selected?.hideNotNeededLines ??
         clientTemplateDefault(currentAudience ?? {}));
-  const visible = (q.data || []).filter((entry) =>
-    selectedGroup === "legacy"
-      ? !entry.serviceGroup
-      : entry.serviceGroup === selectedGroup,
+  const backup = useData<{
+    filename: string;
+    sha256: string;
+    before: Record<string, number>;
+    after: { buyer: number; seller: number; shared: number };
+    allOriginalIdsRetained: boolean;
+    templateRecordsUnchanged: boolean;
+  }>("/api/v1/communications/template-group-backup");
+  const visible = (q.data || []).filter(
+    (entry) => entry.side === selectedGroup || entry.side === "both",
   );
   const sides =
     selected?.side === "both"
       ? (["buyer", "seller"] as const)
       : ([
-          selected?.side === "seller" || selectedGroup.startsWith("seller_")
+          selected?.side === "seller" || selectedGroup === "seller"
             ? "seller"
             : "buyer",
         ] as const);
@@ -62,6 +67,10 @@ export function Templates() {
         .flatMap((side) => checklistTemplate(side, null))
         .map((step) => [step.key, step.title]),
     ).entries(),
+    [
+      complianceEmailStepKey,
+      "Compliance: Email agent, file is ready to submit.",
+    ],
   ];
 
   async function move(template: Template, delta: number) {
@@ -80,7 +89,6 @@ export function Templates() {
       await mutate("/api/v1/communications/templates/reorder", {
         side: template.side,
         recipientGroup: template.recipientGroup ?? null,
-        serviceGroup: template.serviceGroup ?? null,
         items: group.map(({ id, revision }) => ({
           id,
           expectedRevision: revision,
@@ -161,15 +169,21 @@ export function Templates() {
               {name}
             </button>
           ))}
-          {q.data?.some((t) => !t.serviceGroup) && (
-            <button
-              className={s.buttonSecondary}
-              onClick={() => setSelectedGroup("legacy")}
-            >
-              Existing unassigned templates
-            </button>
-          )}
         </div>
+        {backup.data && (
+          <p className={s.fieldHint}>
+            <a
+              href="/api/v1/communications/template-group-backup/download"
+              download
+            >
+              Download the pre-merge template backup (JSON)
+            </a>
+            . All original IDs retained:{" "}
+            {backup.data.allOriginalIdsRetained ? "Yes" : "Needs review"}.
+            Buyer: {backup.data.after.buyer} · Seller:{" "}
+            {backup.data.after.seller}.
+          </p>
+        )}
         {q.error && <p className={s.error}>{q.error}</p>}
         {q.loading ? (
           <div className={s.loading}>Loading templates…</div>
@@ -213,11 +227,7 @@ export function Templates() {
           ))
         )}
         {!q.loading &&
-          !q.data?.some((t) =>
-            selectedGroup === "legacy"
-              ? !t.serviceGroup
-              : t.serviceGroup === selectedGroup,
-          ) &&
+          !q.data?.some((t) => t.side === selectedGroup || t.side === "both") &&
           !creating && (
             <p className={s.tiny}>
               No templates in this group yet. Ireland’s workbook will supply the
@@ -234,15 +244,18 @@ export function Templates() {
               setBusy(true);
               setError("");
               setMessage("");
-              const group = String(f.get("serviceGroup") || "");
+              const group = String(f.get("side") || selectedGroup);
+              const side =
+                selected?.side === "both" && group === selectedGroup
+                  ? "both"
+                  : group;
               const values = {
-                serviceGroup: group || null,
+                serviceGroup:
+                  selected?.side === side
+                    ? selected.serviceGroup || null
+                    : null,
                 name: String(f.get("name")),
-                side: group
-                  ? group.startsWith("buyer_")
-                    ? "buyer"
-                    : "seller"
-                  : selected?.side || "buyer",
+                side,
                 phase: String(f.get("phase")),
                 subject: String(f.get("subject")),
                 body: String(f.get("body")),
@@ -297,18 +310,15 @@ export function Templates() {
                 Template group
                 <select
                   className={s.select}
-                  name="serviceGroup"
+                  name="side"
                   defaultValue={
-                    selected?.serviceGroup ||
-                    (selected
-                      ? ""
-                      : selectedGroup === "legacy"
-                        ? ""
-                        : selectedGroup)
+                    selected?.side === "seller"
+                      ? "seller"
+                      : selected?.side === "buyer"
+                        ? "buyer"
+                        : selectedGroup
                   }
-                  required={!selected}
                 >
-                  <option value="">Existing template · unassigned</option>
                   {templateGroups.map(([value, name]) => (
                     <option value={value} key={value}>
                       {name}

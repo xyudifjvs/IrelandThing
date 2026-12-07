@@ -1023,3 +1023,11 @@ model MatterCompliance {
   revision Int @default(1)
   updatedAt DateTime @updatedAt
 }
+
+// Private downloadable JSON file captured before side-based template grouping.
+model TemplateGroupBackup {
+ id String @id
+ filename String
+ content String
+ createdAt DateTime @default(now())
+}

@@ -1,3 +1,4 @@
+import { finishComplianceEmail } from "../../matters/src/compliance/service";
 import { comparableEmailBody, emailHtmlText } from "./email-html";
 import { z } from "zod";
 import { prisma } from "@weatherly/db";
@@ -311,6 +312,7 @@ export async function reconcileSend(
       "Sent-message evidence did not match the approved delivery identifier",
     );
   return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "Matter" WHERE "id" = ${draft.matterId} FOR UPDATE`;
     const sentAt = new Date();
     const changed = await tx.emailDraft.updateMany({
       where: {
@@ -337,6 +339,7 @@ export async function reconcileSend(
         "Delivery record changed; refresh",
       );
     await finishSentWork(tx, draft.workItemId);
+    await finishComplianceEmail(tx, id, sentAt);
     await recordSentDirectoryContacts(
       tx,
       actor.id,

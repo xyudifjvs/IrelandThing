@@ -1,6 +1,11 @@
 "use client";
+import {
+  ComplianceEmailButton,
+  type OpenReadyEmail,
+} from "./ComplianceEmailButton";
 import { Fragment, useEffect, useRef, useState } from "react";
 import {
+  complianceComplete,
   complianceCounts,
   complianceDate,
   complianceStatusText,
@@ -66,23 +71,39 @@ function StatusPanel({
   save,
   flush,
   close,
+  side,
+  openReadyEmail,
 }: {
   row: ComplianceRow;
   disabled: boolean;
   save: Save;
   flush: () => unknown;
   close: () => void;
+  side: "buyer" | "seller";
+  openReadyEmail?: OpenReadyEmail;
 }) {
   return (
     <div className={s.statusPanel} aria-label={`Status for ${row.name}`}>
       <div className={s.choices} role="group" aria-label="Document status">
-        {(
-          [
-            ["not_started", "Not started"],
-            ["done", "Done"],
-            ["waiting", "Waiting on signatures"],
-            ["not_needed", "Not needed"],
-          ] as const
+        {(row.review
+          ? [
+              ["not_started", "Not started"],
+              ["waiting_agent", "Waiting on agent to submit"],
+              ["submitted", "Submitted"],
+              ["not_needed", "Not needed"],
+            ]
+          : row.emailReviewId
+            ? [
+                ["not_started", "Not started"],
+                ["done", "Done"],
+                ["not_needed", "Not needed"],
+              ]
+            : [
+                ["not_started", "Not started"],
+                ["done", "Done"],
+                ["waiting", "Waiting on signatures"],
+                ["not_needed", "Not needed"],
+              ]
         ).map(([status, label]) => (
           <button
             key={status}
@@ -90,7 +111,11 @@ function StatusPanel({
             aria-pressed={row.status === status}
             disabled={disabled}
             onClick={() =>
-              void save({ type: "row", rowId: row.id, patch: { status } })
+              void save({
+                type: "row",
+                rowId: row.id,
+                patch: { status: status as ComplianceRow["status"] },
+              })
             }
           >
             {label}
@@ -144,6 +169,14 @@ function StatusPanel({
           </label>
         </div>
       )}
+      {row.emailReviewId && (
+        <ComplianceEmailButton
+          side={side}
+          rowId={row.id}
+          disabled={disabled}
+          open={openReadyEmail}
+        />
+      )}
       <div className={s.panelActions}>
         <button
           type="button"
@@ -152,7 +185,7 @@ function StatusPanel({
             close();
           }}
         >
-          Done
+          Close
         </button>
         {row.custom && (
           <button
@@ -277,11 +310,13 @@ export function ComplianceSummary({
                   {folderId} · {folderName}
                 </span>
                 <strong>
-                  {row.status === "done"
-                    ? `Submitted ${complianceDate(row.completedOn)}`
-                    : row.status === "not_needed"
-                      ? "Not needed"
-                      : "Not yet"}
+                  {row.status === "submitted"
+                    ? complianceStatusText(row)
+                    : row.status === "waiting_agent"
+                      ? "Waiting on agent"
+                      : row.status === "not_needed"
+                        ? "Not needed"
+                        : "Not yet"}
                 </strong>
               </li>
             ),
@@ -301,8 +336,10 @@ export function ComplianceTable({
   preferenceDisabled,
   save,
   flush,
+  openReadyEmail,
 }: {
   snapshot: ComplianceSnapshot;
+  openReadyEmail?: OpenReadyEmail;
   disabled: boolean;
   noteDisabled: boolean;
   preferenceDisabled: boolean;
@@ -342,7 +379,7 @@ export function ComplianceTable({
             counts = complianceCounts(folder.items);
           const rows = folder.items.filter(
             (row) =>
-              !(preferences.hideCompleted && row.status === "done") &&
+              !(preferences.hideCompleted && complianceComplete(row)) &&
               !(preferences.hideNotNeeded && row.status === "not_needed"),
           );
           const description = !folder.items.length
@@ -388,14 +425,14 @@ export function ComplianceTable({
                 {rows.map((row) => (
                   <Fragment key={row.id}>
                     <tr
-                      className={`${s.row} ${row.status === "done" ? s.done : ""} ${row.status === "not_needed" ? s.notNeeded : ""}`}
+                      className={`${s.row} ${complianceComplete(row) ? s.done : ""} ${row.status === "not_needed" ? s.notNeeded : ""}`}
                     >
                       <td className={s.checkCell}>
                         <input
                           className={s.completionCheck}
                           type="checkbox"
                           aria-label={`Complete ${folder.id} · ${row.name}`}
-                          checked={row.status === "done"}
+                          checked={complianceComplete(row)}
                           disabled={disabled}
                           onChange={(e) =>
                             void save({
@@ -403,7 +440,9 @@ export function ComplianceTable({
                               rowId: row.id,
                               patch: {
                                 status: e.target.checked
-                                  ? "done"
+                                  ? row.review
+                                    ? "submitted"
+                                    : "done"
                                   : "not_started",
                               },
                             })
@@ -421,7 +460,7 @@ export function ComplianceTable({
                       </td>
                       <td>
                         <button
-                          className={`${s.status} ${row.status === "waiting" ? s.waiting : ""}`}
+                          className={`${s.status} ${["waiting", "waiting_agent"].includes(row.status) ? s.waiting : ""}`}
                           type="button"
                           disabled={disabled}
                           title={complianceStatusText(row)}
@@ -458,6 +497,8 @@ export function ComplianceTable({
                         <td colSpan={4}>
                           <StatusPanel
                             row={row}
+                            side={snapshot.side}
+                            openReadyEmail={openReadyEmail}
                             disabled={disabled}
                             save={save}
                             flush={flush}
@@ -491,7 +532,13 @@ export function ComplianceTable({
     </div>
   );
 }
-export function FileCompliance({ matterId }: { matterId: string }) {
+export function FileCompliance({
+  matterId,
+  openReadyEmail,
+}: {
+  matterId: string;
+  openReadyEmail?: OpenReadyEmail;
+}) {
   const { snapshot, loading, saving, error, save, flush, reload } =
     useCompliance(matterId);
   if (loading && !snapshot) return <p role="status">Opening Compliance…</p>;
@@ -509,6 +556,9 @@ export function FileCompliance({ matterId }: { matterId: string }) {
       .filter((folder) => folder.id !== "08")
       .flatMap((folder) => folder.items),
   );
+  const waitingAgent = snapshot.folders
+    .flatMap((folder) => folder.items)
+    .filter((row) => row.status === "waiting_agent").length;
   const disabled = !snapshot.editable || saving || !!error;
   return (
     <section className={s.panel} aria-label="Compliance">
@@ -518,6 +568,7 @@ export function FileCompliance({ matterId }: { matterId: string }) {
           <p>
             {counts.done} of {counts.total} done · {counts.waiting} waiting on
             signatures
+            {waitingAgent ? ` · ${waitingAgent} waiting on agent` : ""}
           </p>
         </div>
         <div className={s.filters}>
@@ -568,6 +619,7 @@ export function FileCompliance({ matterId }: { matterId: string }) {
       <ComplianceSummary snapshot={snapshot} />
       <ComplianceTable
         snapshot={snapshot}
+        openReadyEmail={openReadyEmail}
         disabled={disabled}
         noteDisabled={!snapshot.editable || !!error}
         preferenceDisabled={saving || !!error}

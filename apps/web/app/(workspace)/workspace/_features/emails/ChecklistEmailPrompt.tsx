@@ -33,7 +33,6 @@ export function ChecklistEmailPrompt({
     return (
       template.linkedStepKey === stepKey &&
       (template.side === side || template.side === "both") &&
-      (!template.serviceGroup || template.serviceGroup === group) &&
       !dismissed.includes(template.id) &&
       !existing?.sentAt &&
       !existing?.manualCompletedAt

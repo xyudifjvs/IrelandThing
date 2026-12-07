@@ -79,11 +79,7 @@ function projectWork(
   const [delivered] = drafts;
   const available =
     !template ||
-    (template.active &&
-      [matter.side, "both"].includes(template.side) &&
-      (!template.serviceGroup ||
-        template.serviceGroup ===
-          `${matter.side}_${matter.packageCode === "complete" ? "compliance" : "ctc"}`));
+    (template.active && [matter.side, "both"].includes(template.side));
   return {
     ...fields,
     title: template?.name ?? "Scratch email",
@@ -163,11 +159,7 @@ export async function ensureTemplateWork(
       side: { in: [matter.side, "both"] },
     },
   });
-  const serviceGroup = `${matter.side}_${matter.packageCode === "complete" ? "compliance" : "ctc"}`;
-  if (
-    !template ||
-    (template.serviceGroup && template.serviceGroup !== serviceGroup)
-  )
+  if (!template)
     throw new HttpError(
       409,
       "TEMPLATE_CHANGED",

@@ -28,6 +28,8 @@ function loadView(path: string): Record<string, React.ComponentType<any>> {
         default: new Proxy({}, { get: (_, key) => String(key) }),
       };
     if (name.endsWith("compliance/model")) return model;
+    if (name === "./ComplianceEmailButton")
+      return { ComplianceEmailButton: () => null };
     if (name === "./useCompliance")
       return {
         useCompliance: () => ({
@@ -77,7 +79,7 @@ describe("new Compliance tab and header chip", () => {
       snapshot = blank(side);
       const html = render(views.FileCompliance, { matterId: "synthetic" });
       expect(html).toContain(
-        side === "buyer" ? "0 of 39 done" : "0 of 45 done",
+        side === "buyer" ? "0 of 42 done" : "0 of 49 done",
       );
       expect(html).toContain(
         side === "buyer"
@@ -110,14 +112,20 @@ describe("new Compliance tab and header chip", () => {
       otherSigner: "HOA",
     });
     const closing = snapshot.folders[6].items.filter((r) => r.review);
-    Object.assign(closing[0], { status: "done", completedOn: "2026-12-01" });
+    Object.assign(closing[0], {
+      status: "submitted",
+      completedOn: "2026-12-01",
+    });
     let html = render(views.ComplianceSummary, { snapshot });
     expect(html.match(/02 · HTO Team Disclosure \(FE\)/g)).toHaveLength(3);
     expect(html.match(/07 · Closing/g)).toHaveLength(1);
-    expect(html).not.toContain("Submitted Dec 1");
-    Object.assign(closing[1], { status: "done", completedOn: "2026-12-02" });
+    expect(html).not.toContain("Submitted · Dec 1");
+    Object.assign(closing[1], {
+      status: "submitted",
+      completedOn: "2026-12-02",
+    });
     html = render(views.ComplianceSummary, { snapshot });
-    expect(html).toContain("Submitted Dec 2");
+    expect(html).toContain("Submitted · Dec 2");
   });
   it("keeps status controls, blank note boxes and Done styling for each row, with Not needed excluded and hidden when requested", () => {
     snapshot = blank();

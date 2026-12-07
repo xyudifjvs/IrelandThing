@@ -31,6 +31,13 @@ export const draftInput = z
       .regex(/^[a-f0-9]{64}$/)
       .optional(),
     attachmentIds: z.array(z.string()).max(20).default([]),
+    complianceContext: z
+      .object({
+        side: z.enum(["buyer", "seller"]),
+        rowId: z.string().min(1).max(200),
+      })
+      .strict()
+      .optional(),
     templateId: z.string().optional(),
     templateRevision: z.number().int().positive().optional(),
     replyToMessageId: z.string().optional(),

@@ -32,7 +32,6 @@ export async function listTemplates(actor: Principal, includeInactive = false) {
       { position: { sort: "asc", nulls: "last" } },
       { name: "asc" },
     ],
-    take: 200,
   });
 }
 
@@ -328,16 +327,6 @@ export async function renderInDb(
       422,
       "TEMPLATE_SIDE_MISMATCH",
       "Template does not match the represented side",
-    );
-  if (
-    template.serviceGroup &&
-    template.serviceGroup !==
-      `${matter.side}_${matter.packageCode === "complete" ? "compliance" : "ctc"}`
-  )
-    throw new HttpError(
-      422,
-      "TEMPLATE_GROUP_MISMATCH",
-      "Select the template group matching this transaction’s side and designated package.",
     );
   let bodyFormat = requestedFormat ?? template.bodyFormat;
   const fields = await mergeFields(actor, matterId, db);
@@ -638,6 +627,9 @@ export async function resetTemplate(
         details: {
           ...details,
           templateId: generated.templateId,
+          ...(generated.templateId !== details.templateId
+            ? { complianceContext: null }
+            : {}),
           templateRevision: generated.templateRevision,
           templateNeedsRebind: false,
           authoredMerge: preserveWording

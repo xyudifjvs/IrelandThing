@@ -1,4 +1,5 @@
 "use client";
+import type { ComplianceEmailContext } from "../../../../../../../packages/matters/src/compliance/model";
 import { RichEmailEditor, RichEmailPreview } from "./RichEmailEditor";
 import { editorEmailHtml } from "../../../../../../../packages/communications/src/email-body";
 
@@ -33,6 +34,7 @@ import type { FilePerson } from "../people/PeopleOnFilePanel";
 export function Composer({
   fixedMatterId,
   initialTemplateId,
+  initialComplianceContext,
   initialDraftId,
   initialRecipients,
   initialReply,
@@ -40,6 +42,7 @@ export function Composer({
 }: {
   fixedMatterId?: string;
   initialTemplateId?: string;
+  initialComplianceContext?: ComplianceEmailContext;
   initialDraftId?: string;
   initialRecipients?: EmailRecipient[];
   initialReply?: FileEmailMessage;
@@ -548,6 +551,11 @@ export function Composer({
     setMessage("");
     try {
       const values = {
+        ...(!draft &&
+        initialComplianceContext &&
+        binding?.id === initialTemplateId
+          ? { complianceContext: initialComplianceContext }
+          : {}),
         saveForLater: !sendNow,
         ...(!sendNow ? { remindOn: remindOn || null } : {}),
         ...(preview?.key === previewKey && preview.fingerprint

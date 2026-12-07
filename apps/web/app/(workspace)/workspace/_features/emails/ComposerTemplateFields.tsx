@@ -83,13 +83,7 @@ export function ComposerTemplateFields({
               >
                 <option value="">Choose a template</option>
                 {templates.data
-                  ?.filter(
-                    (t) =>
-                      (t.side === "both" || t.side === side) &&
-                      (!t.serviceGroup ||
-                        t.serviceGroup ===
-                          `${side}_${packageCode === "complete" ? "compliance" : "ctc"}`),
-                  )
+                  ?.filter((t) => t.side === "both" || t.side === side)
                   .map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.name}

@@ -4,7 +4,12 @@ export type ComplianceFolderDefinition = {
   id: string;
   name: string;
   description: string;
-  items: { id: string; name: string; review?: boolean }[];
+  items: {
+    id: string;
+    name: string;
+    review?: boolean;
+    emailReviewId?: string;
+  }[];
 };
 export const complianceLists: Record<
   ComplianceSide,
@@ -503,3 +508,21 @@ export const complianceLists: Record<
     },
   ],
 };
+
+// Derive the notification rows from the same lists so every review row, including
+// both closing-folder submissions, has its own stable, paired email row.
+for (const folders of Object.values(complianceLists))
+  for (const folder of folders) {
+    folder.items = folder.items.flatMap((item) =>
+      item.review
+        ? [
+            {
+              id: item.id + ".email-agent",
+              name: "Email agent: file is ready to submit",
+              emailReviewId: item.id,
+            },
+            item,
+          ]
+        : [item],
+    );
+  }

@@ -33,6 +33,7 @@ export function FileEmailWorkspace({
   directContact,
   readOnly,
   initialTemplateId,
+  initialComplianceContext,
 }: {
   matterId: string;
   side: string;
@@ -41,6 +42,7 @@ export function FileEmailWorkspace({
   directContact?: unknown;
   readOnly: boolean;
   initialTemplateId?: string;
+  initialComplianceContext?: { side: "buyer" | "seller"; rowId: string };
 }) {
   const [selection, setSelection] = useState<Selection | null>(
     initialTemplateId ? { templateId: initialTemplateId } : null,
@@ -64,11 +66,8 @@ export function FileEmailWorkspace({
   const threads = useLiveData<FileEmailThread[]>(
     `/api/v1/communications/threads?matterId=${encoded}`,
   );
-  const group = `${side}_${packageCode === "complete" ? "compliance" : "ctc"}`;
   const available = (templates.data || []).filter(
-    (entry) =>
-      (entry.side === side || entry.side === "both") &&
-      (!entry.serviceGroup || entry.serviceGroup === group),
+    (entry) => entry.side === side || entry.side === "both",
   );
   const byGroup = new Map<string, Template[]>();
   for (const entry of available) {
@@ -78,10 +77,14 @@ export function FileEmailWorkspace({
   const currentTemplate = available.find(
     (entry) => entry.id === selection?.templateId,
   );
+  const readyContext =
+    selection?.templateId === initialTemplateId
+      ? initialComplianceContext
+      : undefined;
   const recipients = currentTemplate
     ? defaultEmailRecipients(
         contacts,
-        currentTemplate.recipientRoles ?? [],
+        readyContext ? ["my_agent"] : (currentTemplate.recipientRoles ?? []),
         directContact,
         side,
       )
@@ -233,15 +236,27 @@ export function FileEmailWorkspace({
         </div>
       </section>
       {!readOnly && selection && (
-        <Composer
-          key={editorGeneration}
-          fixedMatterId={matterId}
-          initialTemplateId={selection.templateId}
-          initialDraftId={selection.draftId}
-          initialRecipients={recipients}
-          initialReply={selection.reply}
-          onWorkChanged={refresh}
-        />
+        <>
+          {initialComplianceContext && (
+            <button
+              type="button"
+              className={s.buttonSmall}
+              onClick={() => setSelection(null)}
+            >
+              Close composer
+            </button>
+          )}
+          <Composer
+            key={editorGeneration}
+            fixedMatterId={matterId}
+            initialTemplateId={selection.templateId}
+            initialComplianceContext={readyContext}
+            initialDraftId={selection.draftId}
+            initialRecipients={recipients}
+            initialReply={selection.reply}
+            onWorkChanged={refresh}
+          />
+        </>
       )}
     </div>
   );

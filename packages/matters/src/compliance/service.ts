@@ -9,6 +9,9 @@ import {
 import { audit, requireMatter } from "../access";
 import { fileReviewPending } from "../file-review";
 import {
+  complianceLists,
+  complianceEmailStepKey,
+  type ComplianceEmailContext,
   complianceFolders,
   compliancePreferences,
   emptyComplianceRow,
@@ -20,7 +23,14 @@ import {
 
 const folderId = z.enum(["01", "02", "03", "04", "05", "06", "07", "08"]);
 const side = z.enum(["buyer", "seller"]);
-const status = z.enum(["not_started", "done", "waiting", "not_needed"]);
+const status = z.enum([
+  "not_started",
+  "done",
+  "waiting",
+  "not_needed",
+  "waiting_agent",
+  "submitted",
+]);
 const rowPatch = z
   .object({
     status: status.optional(),
@@ -237,6 +247,17 @@ export async function updateCompliance(
         );
         delete current.rows[op.rowId];
       } else {
+        const allowed = row.review
+          ? ["not_started", "waiting_agent", "submitted", "not_needed"]
+          : row.emailReviewId
+            ? ["not_started", "done", "not_needed"]
+            : ["not_started", "done", "waiting", "not_needed"];
+        if (op.patch.status && !allowed.includes(op.patch.status))
+          throw new HttpError(
+            422,
+            "INVALID_COMPLIANCE_STATUS",
+            "Choose a status available for this row.",
+          );
         const old = current.rows[op.rowId] ?? emptyComplianceRow();
         current.rows[op.rowId] = {
           ...old,
@@ -247,11 +268,23 @@ export async function updateCompliance(
           completedOn:
             op.patch.status === undefined
               ? old.completedOn
-              : op.patch.status === "done"
-                ? ((old.status === "done" ? old.completedOn : null) ??
-                  today(now, matter.deadlineTimeZone))
+              : ["done", "submitted"].includes(op.patch.status)
+                ? ((["done", "submitted"].includes(old.status)
+                    ? old.completedOn
+                    : null) ?? today(now, matter.deadlineTimeZone))
                 : null,
         };
+        if (
+          row.emailReviewId &&
+          op.patch.status === "done" &&
+          old.status !== "done"
+        ) {
+          current.rows[row.emailReviewId] = {
+            ...(current.rows[row.emailReviewId] || emptyComplianceRow()),
+            status: "waiting_agent",
+            completedOn: null,
+          };
+        }
       }
     }
     const result = await tx.matterCompliance.upsert({
@@ -273,5 +306,100 @@ export async function updateCompliance(
       { operation: op.type, side: input.side, revision: result.revision },
     );
     return snapshot(matter, result);
+  });
+}
+
+export function validateComplianceEmailContext(
+  matter: { side: string },
+  templateKey: string | null | undefined,
+  context: ComplianceEmailContext,
+) {
+  if (
+    matter.side !== context.side ||
+    templateKey !== complianceEmailStepKey ||
+    !complianceLists[context.side].some((f) =>
+      f.items.some((i) => i.id === context.rowId && i.emailReviewId),
+    )
+  )
+    throw new HttpError(
+      422,
+      "INVALID_COMPLIANCE_EMAIL",
+      "Choose the linked compliance template and current file row.",
+    );
+  return context;
+}
+/** Called only inside the transaction that records a confirmed provider receipt. */
+export async function finishComplianceEmail(
+  tx: Prisma.TransactionClient,
+  draftId: string,
+  sentAt: Date,
+) {
+  const initial = await tx.emailDraft.findUniqueOrThrow({
+    where: { id: draftId },
+  });
+  await tx.$queryRaw`SELECT "id" FROM "Matter" WHERE "id" = ${initial.matterId} FOR UPDATE`;
+  const draft = await tx.emailDraft.findUniqueOrThrow({
+    where: { id: draftId },
+  });
+  const details =
+    draft.details &&
+    typeof draft.details === "object" &&
+    !Array.isArray(draft.details)
+      ? draft.details
+      : {};
+  const parsed = z
+    .object({ side, rowId: z.string() })
+    .safeParse(details.complianceContext);
+  if (
+    draft.status !== "sent" ||
+    !draft.sentAt ||
+    !parsed.success ||
+    details.complianceAppliedAt
+  )
+    return;
+  await tx.$queryRaw`SELECT "id" FROM "Matter" WHERE "id" = ${draft.matterId} FOR UPDATE`;
+  const matter = await tx.matter.findUnique({ where: { id: draft.matterId } });
+  if (
+    !matter ||
+    matter.stage === "archived" ||
+    matter.side !== parsed.data.side
+  )
+    return;
+  const row = complianceLists[parsed.data.side]
+    .flatMap((f) => f.items)
+    .find((r) => r.id === parsed.data.rowId);
+  if (!row?.emailReviewId) return;
+  const saved = await tx.matterCompliance.findUnique({
+    where: { matterId: draft.matterId },
+  });
+  const state: ComplianceState = stateSchema.parse(saved?.state || {}),
+    current = state[parsed.data.side] || { rows: {}, customItems: [] };
+  state[parsed.data.side] = current;
+  current.rows[row.id] = {
+    ...(current.rows[row.id] || emptyComplianceRow()),
+    status: "done",
+    completedOn: today(sentAt, matter.deadlineTimeZone),
+  };
+  current.rows[row.emailReviewId] = {
+    ...(current.rows[row.emailReviewId] || emptyComplianceRow()),
+    status: "waiting_agent",
+    completedOn: null,
+  };
+  await tx.matterCompliance.upsert({
+    where: { matterId: matter.id },
+    create: {
+      matterId: matter.id,
+      state: state as unknown as Prisma.InputJsonValue,
+    },
+    update: {
+      state: state as unknown as Prisma.InputJsonValue,
+      revision: { increment: 1 },
+    },
+  });
+  await tx.emailDraft.update({
+    where: { id: draftId },
+    data: {
+      details: { ...details, complianceAppliedAt: sentAt.toISOString() },
+    },
   });
 }

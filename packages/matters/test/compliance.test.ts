@@ -127,7 +127,7 @@ for (const side of ["buyer", "seller"] as const)
               .filter((f) => f.id !== "08")
               .flatMap((f) => f.items),
           ).total,
-        ).toBe(side === "buyer" ? 39 : 45);
+        ).toBe(side === "buyer" ? 42 : 49);
         expect(
           await prisma.matterCompliance.count({
             where: { matterId: created.id },
@@ -193,7 +193,7 @@ it("sets server-owned completion dates in the file timezone, preserves them on n
     }),
   ).rejects.toThrow();
 });
-it("groups one waiting document under every signer, excludes Not needed and termination from overall counts, and uses only the final closing submission", async () => {
+it("groups one waiting document under every signer, excludes Not needed and termination from overall counts, and summarizes both closing submissions", async () => {
   const created = await file();
   let snapshot = await getCompliance(coordinator, created.id);
   const waiting = snapshot.folders[1].items.find(
@@ -233,13 +233,13 @@ it("groups one waiting document under every signer, excludes Not needed and term
     complianceCounts(
       snapshot.folders.filter((f) => f.id !== "08").flatMap((f) => f.items),
     ),
-  ).toEqual({ total: 38, done: 0, waiting: 1 });
+  ).toEqual({ total: 41, done: 0, waiting: 1, waitingAgent: 0 });
   const closing = snapshot.folders[6].items.filter((r) => r.review);
   expect(closing).toHaveLength(2);
   snapshot = await change(snapshot, {
     type: "row",
     rowId: closing[0].id,
-    patch: { status: "done" },
+    patch: { status: "submitted" },
   });
   expect(
     reviewSubmissions(snapshot.folders).filter((r) => r.folderId === "07"),
@@ -251,7 +251,7 @@ it("groups one waiting document under every signer, excludes Not needed and term
   snapshot = await change(snapshot, {
     type: "row",
     rowId: closing[1].id,
-    patch: { status: "done" },
+    patch: { status: "submitted" },
   });
   expect(
     reviewSubmissions(snapshot.folders).find((r) => r.folderId === "07")!.row
@@ -433,11 +433,9 @@ it("protects the coordinator-only API and returns private, noncacheable state", 
       res: express.Response,
       _next: express.NextFunction,
     ) =>
-      res
-        .status(error instanceof HttpError ? error.status : 500)
-        .json({
-          error: { code: error instanceof HttpError ? error.code : "INTERNAL" },
-        }),
+      res.status(error instanceof HttpError ? error.status : 500).json({
+        error: { code: error instanceof HttpError ? error.code : "INTERNAL" },
+      }),
   );
   expect(
     (await request(app).get(`/${created.id}/compliance`)).headers[

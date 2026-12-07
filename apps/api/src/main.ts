@@ -1,3 +1,4 @@
+import { reportTemplateBackup } from "../../../packages/communications/src/template-backup";
 import { createServiceSettingsRouter } from "./service-settings";
 import { serviceSettings } from "@weatherly/platform/service-settings";
 import "dotenv/config";
@@ -152,10 +153,15 @@ app.use("/api/v1", (req, res, next) => {
 });
 // Auth and limiter failures on checklist reads must also be non-cacheable.
 app.use("/api/v1/matters", checklistPrivacyHeaders);
-app.get("/api/v1/service-offerings", asyncHandler(async (_req, res) => {
-  res.set("Cache-Control", "no-store");
-  res.json({ offerClosingGifts: (await serviceSettings()).offerClosingGifts });
-}));
+app.get(
+  "/api/v1/service-offerings",
+  asyncHandler(async (_req, res) => {
+    res.set("Cache-Control", "no-store");
+    res.json({
+      offerClosingGifts: (await serviceSettings()).offerClosingGifts,
+    });
+  }),
+);
 app.use("/api/v1", sessionMiddleware(auth));
 app.use("/api/v1/service-settings", createServiceSettingsRouter());
 app.use("/api/v1", requestLimiter("api", 240));
@@ -248,6 +254,9 @@ app.use(
   },
 );
 const port = Number(process.env.PORT || 4000);
+void reportTemplateBackup().catch(() =>
+  console.warn("Template backup metadata report unavailable."),
+);
 const server = app.listen(
   port,
   process.env.NODE_ENV === "production"

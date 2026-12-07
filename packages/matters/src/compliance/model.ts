@@ -1,5 +1,7 @@
 import { complianceLists, type ComplianceSide } from "./complianceLists";
 export { complianceLists, type ComplianceSide } from "./complianceLists";
+export const complianceEmailStepKey = "compliance_email_agent_ready";
+export type ComplianceEmailContext = { side: ComplianceSide; rowId: string };
 export const signerChoices = [
   "Buyer",
   "Seller",
@@ -8,7 +10,12 @@ export const signerChoices = [
   "Katrina",
 ] as const;
 export type ComplianceStatus =
-  "not_started" | "done" | "waiting" | "not_needed";
+  | "not_started"
+  | "done"
+  | "waiting"
+  | "not_needed"
+  | "waiting_agent"
+  | "submitted";
 export type ComplianceRowState = {
   status: ComplianceStatus;
   completedOn: string | null;
@@ -39,6 +46,7 @@ export type ComplianceRow = ComplianceRowState & {
   name: string;
   review: boolean;
   custom: boolean;
+  emailReviewId?: string;
 };
 export type ComplianceFolder = {
   id: string;
@@ -81,6 +89,13 @@ export function complianceFolders(
         ...emptyComplianceRow(),
         ...saved?.rows[item.id],
         ...item,
+        status: item.review
+          ? saved?.rows[item.id]?.status === "done"
+            ? "submitted"
+            : saved?.rows[item.id]?.status === "waiting"
+              ? "waiting_agent"
+              : saved?.rows[item.id]?.status || "not_started"
+          : saved?.rows[item.id]?.status || "not_started",
         review: !!item.review,
         custom: false,
       })),
@@ -97,12 +112,16 @@ export function complianceFolders(
     ],
   }));
 }
+export function complianceComplete(row: Pick<ComplianceRow, "status">) {
+  return row.status === "done" || row.status === "submitted";
+}
 export function complianceCounts(rows: ComplianceRow[]) {
   const needed = rows.filter((row) => row.status !== "not_needed");
   return {
     total: needed.length,
-    done: needed.filter((row) => row.status === "done").length,
+    done: needed.filter(complianceComplete).length,
     waiting: needed.filter((row) => row.status === "waiting").length,
+    waitingAgent: needed.filter((row) => row.status === "waiting_agent").length,
   };
 }
 export function terminationUsed(folder: ComplianceFolder) {
@@ -123,7 +142,7 @@ export function compliancePreferences(
     (folder) =>
       (folder.id !== "08" || terminationUsed(folder)) &&
       folder.items.some(
-        (row) => row.status !== "done" && row.status !== "not_needed",
+        (row) => !complianceComplete(row) && row.status !== "not_needed",
       ),
   );
   return {
@@ -151,7 +170,30 @@ export function signatureGroups(folders: ComplianceFolder[]) {
 }
 export function reviewSubmissions(folders: ComplianceFolder[]) {
   return folders.flatMap((folder) => {
-    const row = folder.items.filter((item) => item.review).at(-1);
+    const reviews = folder.items.filter((item) => item.review),
+      needed = reviews.filter((r) => r.status !== "not_needed");
+    const original = reviews.at(-1);
+    const status: ComplianceStatus = !needed.length
+      ? "not_needed"
+      : needed.some((r) => r.status === "waiting_agent")
+        ? "waiting_agent"
+        : needed.every((r) => r.status === "submitted")
+          ? "submitted"
+          : "not_started";
+    const row = original
+      ? {
+          ...original,
+          status,
+          completedOn:
+            status === "submitted"
+              ? needed
+                  .map((r) => r.completedOn)
+                  .filter((d): d is string => !!d)
+                  .sort()
+                  .at(-1) || null
+              : null,
+        }
+      : null;
     return row ? [{ folderId: folder.id, folderName: folder.name, row }] : [];
   });
 }
@@ -165,11 +207,16 @@ export function complianceDate(value: string | null) {
     : "";
 }
 export function complianceStatusText(row: ComplianceRow) {
+  if (row.status === "submitted")
+    return row.completedOn
+      ? `Submitted · ${complianceDate(row.completedOn)}`
+      : "Submitted";
+  if (row.status === "waiting_agent") return "Waiting on agent to submit";
   if (row.status === "done") return `Done · ${complianceDate(row.completedOn)}`;
   if (row.status === "not_needed") return "Not needed";
   if (row.status === "waiting")
     return waitingSigners(row).length
       ? `Waiting on ${waitingSigners(row).join(", ")}`
       : "Waiting on signatures";
-  return "Set status ▾";
+  return row.review || row.emailReviewId ? "Not started" : "Set status ▾";
 }

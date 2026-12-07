@@ -1,3 +1,4 @@
+import { registerTemplateBackupRoutes } from "./template-backup";
 import { Router } from "express";
 import { OAuth2Client } from "google-auth-library";
 import { z } from "zod";
@@ -56,6 +57,7 @@ export const sendSystemEmail = (
 ) => current().sendSystemEmail(input);
 export function createCommunicationsRouter(service = current()) {
   const r = Router();
+  registerTemplateBackupRoutes(r);
   registerEmailWorkRoutes(r);
   registerMergeFieldRoutes(r);
   r.get(

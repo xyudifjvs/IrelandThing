@@ -183,7 +183,12 @@ export function AgentFile({ id }: { id: string }) {
         >
           {tab === "Timeline" ? (
             <>
-              <AppointmentConfirmations email={file.businessEmail} business={file.business} hasCompliance={file.hasCompliance} />
+              <AppointmentConfirmations
+                email={file.businessEmail}
+                business={file.business}
+                packageCode={file.packageCode}
+                hasCompliance={file.hasCompliance}
+              />
               <PortalTimeline tasks={file.tasks || []} />
             </>
           ) : (

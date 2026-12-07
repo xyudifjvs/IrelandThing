@@ -1529,7 +1529,12 @@ describe("agent timeline mockup behavior", () => {
     .PortalTimeline as typeof import("../../apps/web/app/(portal)/portal/_views/PortalTimeline").PortalTimeline;
   const Notice = loadView(
     "apps/web/app/(portal)/portal/_views/AppointmentConfirmations.tsx",
-  ).AppointmentConfirmations as ComponentType<{ email?: string }>;
+  ).AppointmentConfirmations as ComponentType<{
+    email?: string;
+    business?: string;
+    packageCode?: string;
+    hasCompliance?: boolean;
+  }>;
   const step = (
     stepKey: string,
     extra: Partial<NonNullable<PortalFile["tasks"]>[number]> = {},
@@ -1700,7 +1705,27 @@ describe("agent timeline mockup behavior", () => {
       ]),
     ).not.toMatch(/<p>|undefined/);
   });
-  it("keeps exact date text, uses the configured TC email in the permanent note and falls back safely", () => {
+  it("matches the file business and current service level with collapsed loop instructions", () => {
+    const notice = (business: string, packageCode: string) =>
+      renderToStaticMarkup(
+        createElement(Notice, { business, packageCode, hasCompliance: true }),
+      );
+    const hto = notice("hto", "complete");
+    expect(hto).toContain('href="mailto:office@hometeamohio.com"');
+    expect(hto).toContain("compliance submissions.");
+    expect(hto).not.toContain("<details");
+    const complete = notice("weatherly", "complete");
+    expect(complete).toContain("open the loop and click Submit for Review.");
+    expect(complete).toContain("<details");
+    expect(complete).not.toMatch(/<details[^>]*\sopen/);
+    expect(complete).toContain("How to add me to your loop");
+    expect(complete).toContain("Transaction Coordinator");
+    const essentials = notice("weatherly", "essentials");
+    expect(essentials).toContain("newly executed transaction documents");
+    expect(essentials).not.toContain("<details");
+    expect(essentials).not.toContain("click Submit for Review");
+  });
+  it("keeps exact date text, uses the business-specific email in the permanent note", () => {
     const html = render([
       step("remedies", { title: "Remedies", dateLabel: "Received" }),
     ]);
@@ -1709,9 +1734,11 @@ describe("agent timeline mockup behavior", () => {
     const note = renderToStaticMarkup(
       createElement(Notice, { email: "custom.tc@example.test" }),
     );
-    expect(note).toContain("<strong>Appointment confirmations:</strong>");
-    expect(note).toContain('href="mailto:custom.tc@example.test"');
-    expect(note).toContain("so I can keep everyone updated.");
+    expect(note).toContain("<strong>Keep me in the loop:</strong>");
+    expect(note).toContain('href="mailto:ireland@weatherlytc.com"');
+    expect(note).toContain(
+      "keep everyone informed throughout the transaction.",
+    );
     expect(note).not.toMatch(/<button|dismiss/);
     const unsafe = renderToStaticMarkup(
       createElement(Notice, {

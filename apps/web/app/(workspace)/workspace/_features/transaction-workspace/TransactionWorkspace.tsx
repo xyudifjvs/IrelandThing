@@ -146,6 +146,10 @@ function FileWorkspace({ id, actorId }: { id: string; actorId: string }) {
     authorized: active || pending,
   });
   const [template, setTemplate] = useState<string>();
+  const [complianceContext, setComplianceContext] = useState<{
+    side: "buyer" | "seller";
+    rowId: string;
+  }>();
   const [busy, setBusy] = useState("");
   const [error, setError] = useState<{ key: string; message: string } | null>(
     null,
@@ -189,7 +193,10 @@ function FileWorkspace({ id, actorId }: { id: string; actorId: string }) {
 
   function select(next: FileTab) {
     if (next === tab) return;
-    if (next !== "emails") setTemplate(undefined);
+    if (next !== "emails") {
+      setTemplate(undefined);
+      setComplianceContext(undefined);
+    }
     const url = new URL(window.location.href);
     if (next === "checklist") url.searchParams.delete("tab");
     else url.searchParams.set("tab", next);
@@ -288,6 +295,7 @@ function FileWorkspace({ id, actorId }: { id: string; actorId: string }) {
                           directContact={file.details?.directContact}
                           readOnly={!active}
                           initialTemplateId={template}
+                          initialComplianceContext={complianceContext}
                         />
                       )}
                       {panel === "documents" && (
@@ -302,6 +310,11 @@ function FileWorkspace({ id, actorId }: { id: string; actorId: string }) {
                       )}
                       {panel === "compliance" && (
                         <FileCompliance
+                          openReadyEmail={(templateId, context) => {
+                            select("emails");
+                            setTemplate(templateId);
+                            setComplianceContext(context);
+                          }}
                           key={`${id}:${file.side}`}
                           matterId={id}
                         />

@@ -402,15 +402,34 @@ it("releases a template work slot on a definite rejection and preserves draft wo
   });
   expect(marked).toMatchObject({
     body: "Coordinator’s saved wording",
-    details: { templateNeedsRebind: true, reviewNeeded: true },
+    details: { reviewNeeded: true },
   });
-  await expect(approve(marked)).rejects.toMatchObject({
-    code: "TEMPLATE_CHANGED",
+  expect(
+    (marked.details as Record<string, unknown>).templateNeedsRebind,
+  ).not.toBe(true);
+  // Package changes no longer force a different same-side template.
+  await expect(
+    service.renderTemplate(owner, prior.id, { matterId: matter.id }),
+  ).resolves.toMatchObject({ templateId: prior.id });
+  await prisma.emailDraft.update({
+    where: { id: marked.id },
+    data: {
+      details: {
+        ...(marked.details as Record<string, unknown>),
+        complianceContext: {
+          side: "buyer",
+          rowId: "02.submit-for-review.email-agent",
+        },
+      },
+    },
   });
   const rebound = await service.resetTemplate(owner, marked.id, {
     expectedRevision: marked.revision,
     templateId: current.id,
   });
+  expect(
+    (rebound.details as Record<string, unknown>).complianceContext,
+  ).toBeNull();
   expect(rebound.body).toBe(marked.body);
   expect(rebound.workItemId).not.toBe(stale.workItemId);
   await expect(approve(rebound)).resolves.toMatchObject({ status: "queued" });

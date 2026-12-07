@@ -1,3 +1,4 @@
+import { validateComplianceEmailContext } from "../../matters/src/compliance/service";
 import { sanitizeEmailHtml, comparableEmailBody } from "./email-html";
 import { z } from "zod";
 import { prisma, Prisma } from "@weatherly/db";
@@ -87,6 +88,19 @@ export async function createDraft(
   }
   return prisma.$transaction(async (tx) => {
     const matter = await requireMatter(actor, data.matterId, true, tx);
+    if (data.complianceContext) {
+      const template = data.templateId
+        ? await tx.communicationTemplate.findUnique({
+            where: { id: data.templateId },
+          })
+        : null;
+      validateComplianceEmailContext(
+        matter,
+        template?.linkedStepKey,
+        data.complianceContext,
+      );
+    }
+
     const rendered = data.templateId
       ? await this.renderInDb(
           actor,
@@ -173,6 +187,9 @@ export async function createDraft(
         attachmentIds: data.attachmentIds,
         status: "draft",
         details: {
+          ...(data.complianceContext
+            ? { complianceContext: data.complianceContext }
+            : {}),
           authoredMerge: filled
             ? {
                 subjectSource: data.subject,

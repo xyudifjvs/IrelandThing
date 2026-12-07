@@ -1,3 +1,4 @@
+import { finishComplianceEmail } from "../../matters/src/compliance/service";
 import { emailMimeContent } from "./email-html";
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -386,6 +387,7 @@ async function dispatchGmail(
       },
     );
     await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Matter" WHERE "id" = ${draft.matterId} FOR UPDATE`;
       const sentAt = new Date();
       await tx.emailDraft.update({
         where: { id: draftId },
@@ -397,6 +399,7 @@ async function dispatchGmail(
         },
       });
       await finishSentWork(tx, draft.workItemId);
+      await finishComplianceEmail(tx, draftId, sentAt);
       await recordSentDirectoryContacts(tx, ownerId, snapshot, sentAt);
       const replyThread = replyLocalThreadId
         ? await tx.emailThread.findUnique({

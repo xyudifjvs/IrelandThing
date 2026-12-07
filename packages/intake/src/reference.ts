@@ -17,7 +17,8 @@ const documentGroup = z.array(documentId).max(30);
  */
 export const referenceIntake = z
   .object({
-    version: z.literal(1),
+    version: z.union([z.literal(1), z.literal(2)]),
+    step: z.number().int().min(0).max(5).optional(),
     variant: z.enum([
       "buyer",
       "seller",
@@ -45,7 +46,7 @@ export const referenceIntake = z
       issue(["fields"], "Intake answers exceed the saved-field limit");
     for (const [name, answer] of Object.entries(value.fields)) {
       if (typeof answer === "boolean") {
-        if (!["docsDotloop", "giftAgree"].includes(name))
+        if (!["docsDotloop", "giftAgree", "policyDotloop"].includes(name))
           issue(["fields", name], "Save text for this intake answer");
         continue;
       }
@@ -105,7 +106,11 @@ function referenceFieldActive(name: string, value: ReferenceIntake) {
 }
 
 /** Only final submission calls this; draft storage keeps every partial answer. */
-export function referenceCompletionIssues(reference: ReferenceIntake, business: Business = "weatherly", offerClosingGifts = true) {
+export function referenceCompletionIssues(
+  reference: ReferenceIntake,
+  business: Business = "weatherly",
+  offerClosingGifts = true,
+) {
   const f = reference.fields;
   const text = (name: string) =>
     typeof f[name] === "string" ? f[name].trim() : "";
@@ -128,11 +133,12 @@ export function referenceCompletionIssues(reference: ReferenceIntake, business: 
       }),
     ),
   ];
-  if (business === "weatherly") choice(
-    "service",
-    [reference.variant.endsWith("-compliance") ? "ctcc" : "ctc"],
-    "Service selection",
-  );
+  if (business === "weatherly")
+    choice(
+      "service",
+      [reference.variant.endsWith("-compliance") ? "ctcc" : "ctc"],
+      "Service selection",
+    );
   choice(
     "side",
     [seller ? "seller" : "buyer"],
@@ -171,21 +177,45 @@ export function referenceCompletionIssues(reference: ReferenceIntake, business: 
         `${seller ? "Seller" : "Buyer"} ${i} ${label}`,
       );
   if (clients.length > 1) {
-    choice(
-      "buyerRel",
-      [
-        "Married",
-        "Engaged / partners",
-        "Siblings",
-        "Parent / child",
-        "Friends",
-        "Business partners",
-        "other",
-      ],
-      "Relationship between clients",
-    );
-    if (f.buyerRel === "other")
-      required("buyerRelOther", "Other client relationship");
+    if (reference.version === 2) {
+      choice(
+        "married",
+        ["yes", "no"],
+        "Are the clients married to each other?",
+      );
+      if (f.married === "no") {
+        choice(
+          "buyerRel",
+          [
+            "Dating",
+            "Engaged",
+            "Siblings",
+            "Parent / child",
+            "Friends",
+            "other",
+          ],
+          "Relationship between clients",
+        );
+        if (f.buyerRel === "other")
+          required("buyerRelOther", "Other client relationship");
+      }
+    } else {
+      choice(
+        "buyerRel",
+        [
+          "Married",
+          "Engaged / partners",
+          "Siblings",
+          "Parent / child",
+          "Friends",
+          "Business partners",
+          "other",
+        ],
+        "Relationship between clients",
+      );
+      if (f.buyerRel === "other")
+        required("buyerRelOther", "Other client relationship");
+    }
   }
   choice(
     "coop",
@@ -253,15 +283,23 @@ export function referenceCompletionIssues(reference: ReferenceIntake, business: 
   );
   if (f.cash === "no" && f.lender === "have")
     manual("l", "l_officer", "Lender");
-  required(
-    "fee",
-    seller ? "Seller broker fee amount" : "Buyer broker fee amount",
-  );
+  if (reference.version === 2) {
+    choice("hasFee", ["yes", "no"], "Is there a brokerage fee?");
+    if (f.hasFee === "yes")
+      required(
+        "fee",
+        seller ? "Seller brokerage fee amount" : "Buyer brokerage fee amount",
+      );
+  } else
+    required(
+      "fee",
+      seller ? "Seller broker fee amount" : "Buyer broker fee amount",
+    );
   if (seller) required("listcomm", "Listing commission");
   else
     choice(
       "emd",
-      ["yes", "no"],
+      reference.version === 2 ? ["yes", "no", "na"] : ["yes", "no"],
       "Deduct earnest money from commission: yes or no",
     );
   choice("hoa", ["yes", "no"], "HOA: yes or no");
@@ -286,8 +324,19 @@ export function referenceCompletionIssues(reference: ReferenceIntake, business: 
     choice("mls", ["yes", "no"], "MLS closing instructions: yes or no");
     if (f.mls === "yes") required("mls_sell", "MLS selling agent name");
   }
-  if (offerClosingGifts) choice("gift", ["yes", "no"], "Closing gift: yes or no");
-  if (offerClosingGifts && f.gift === "yes") {
+  if (
+    reference.version === 2 &&
+    reference.variant.endsWith("-compliance") &&
+    business !== "hto"
+  )
+    choice(
+      "loopAdded",
+      ["yes", "after"],
+      "Have you added Ireland to your loop?",
+    );
+  if (reference.version === 1 && offerClosingGifts)
+    choice("gift", ["yes", "no"], "Closing gift: yes or no");
+  if (reference.version === 1 && offerClosingGifts && f.gift === "yes") {
     choice("tier", ["Classic", "Signature", "Luxury"], "Gift tier request");
     choice(
       "giftOpt",
@@ -302,8 +351,16 @@ export function referenceCompletionIssues(reference: ReferenceIntake, business: 
   }
   return issues;
 }
-export function assertReferenceComplete(reference: ReferenceIntake, business: Business = "weatherly", offerClosingGifts = true) {
-  const issues = referenceCompletionIssues(reference, business, offerClosingGifts);
+export function assertReferenceComplete(
+  reference: ReferenceIntake,
+  business: Business = "weatherly",
+  offerClosingGifts = true,
+) {
+  const issues = referenceCompletionIssues(
+    reference,
+    business,
+    offerClosingGifts,
+  );
   if (issues.length)
     throw new HttpError(
       422,
@@ -327,7 +384,8 @@ export function referenceFollowups(reference: ReferenceIntake) {
   const tasks: { title: string; field: string; kind: string }[] = [];
   const add = (title: string, field: string, kind = "intake") =>
     tasks.push({ title, field, kind });
-  if (!fields.fee) add("Obtain broker fee instructions", "fee");
+  if (!fields.fee && fields.hasFee !== "no")
+    add("Obtain broker fee instructions", "fee");
   else add("Review broker fee instructions", "fee");
   if (seller) {
     add(

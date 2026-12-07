@@ -1,7 +1,10 @@
 "use client";
 import { createPortal } from "react-dom";
-import ContactAutofill,{type AutofillField} from "./ContactAutofill";
-import {businessContactSnapshot,type BusinessContact} from "../../../(workspace)/workspace/_components/BusinessContactPicker";
+import ContactAutofill, { type AutofillField } from "./ContactAutofill";
+import {
+  businessContactSnapshot,
+  type BusinessContact,
+} from "../../../(workspace)/workspace/_components/BusinessContactPicker";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import LegacyIntake from "./LegacyIntake";
@@ -40,32 +43,50 @@ type Draft = {
 };
 type Uploaded = { id: string; name: string };
 const blank = (variant: ReferenceVariant): ReferenceIntake => ({
-  version: 1,
+  version: 2,
   variant,
   fields: {},
   uploads: {},
   fileNames: {},
 });
 export default function Intake() {
-  const membership = useData<{ business: "weatherly" | "hto"; offerClosingGifts: boolean }>(
-    "/api/v1/intake/membership",
-  );
+  const membership = useData<{
+    business: "weatherly" | "hto";
+    offerClosingGifts: boolean;
+  }>("/api/v1/intake/membership");
   if (membership.loading) return <p role="status">Opening your intake…</p>;
   if (!membership.data)
     return (
       <p role="alert">
         {membership.error || "Your intake settings could not be loaded."}{" "}
-        <button type="button" onClick={() => void membership.refresh()}>Try again</button>
+        <button type="button" onClick={() => void membership.refresh()}>
+          Try again
+        </button>
       </p>
     );
-  return <IntakeForm homeTeamOhio={membership.data.business === "hto"} offerClosingGifts={membership.data.offerClosingGifts} />;
+  return (
+    <IntakeForm
+      homeTeamOhio={membership.data.business === "hto"}
+      offerClosingGifts={membership.data.offerClosingGifts}
+    />
+  );
 }
 
-function IntakeForm({ homeTeamOhio, offerClosingGifts }: { homeTeamOhio: boolean; offerClosingGifts: boolean }) {
+function IntakeForm({
+  homeTeamOhio,
+  offerClosingGifts,
+}: {
+  homeTeamOhio: boolean;
+  offerClosingGifts: boolean;
+}) {
   const [legacy, setLegacy] = useState(false),
     [legacyDraft, setLegacyDraft] = useState<string>();
   return legacy ? (
-    <LegacyIntake initialDraftId={legacyDraft} homeTeamOhio={homeTeamOhio} offerClosingGifts={offerClosingGifts} />
+    <LegacyIntake
+      initialDraftId={legacyDraft}
+      homeTeamOhio={homeTeamOhio}
+      offerClosingGifts={offerClosingGifts}
+    />
   ) : (
     <ReferenceForm
       homeTeamOhio={homeTeamOhio}
@@ -77,15 +98,18 @@ function IntakeForm({ homeTeamOhio, offerClosingGifts }: { homeTeamOhio: boolean
     />
   );
 }
-function ReferenceForm({ openLegacy, homeTeamOhio, offerClosingGifts }: {
+function ReferenceForm({
+  openLegacy,
+  homeTeamOhio,
+  offerClosingGifts,
+}: {
   offerClosingGifts: boolean;
   openLegacy: (id?: string) => void;
   homeTeamOhio: boolean;
 }) {
   const session = useData<Session>("/api/v1/session");
   const actor = session.data?.user;
-  const allowed =
-    !!actor && actor.role === "agent";
+  const allowed = !!actor && actor.role === "agent";
   const drafts = useData<Draft[]>(allowed ? "/api/v1/intake/drafts" : null);
   const root = useRef<HTMLDivElement>(null),
     ref = useRef<ReferenceIntake>(blank("buyer")),
@@ -97,15 +121,19 @@ function ReferenceForm({ openLegacy, homeTeamOhio, offerClosingGifts }: {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [saved, setSaved] = useState(""),
-    [showDrafts, setShowDrafts] = useState(false),
     [dirty, setDirty] = useState(false);
   const [receipt, setReceipt] = useState<{
     id: string;
     matterId: string;
   } | null>(null);
-  const [autofill,setAutofill]=useState<{host:HTMLElement;group:string;query:string;fields:AutofillField[]}|null>(null);
-  useEffect(()=>setAutofill(null),[step,variant,generation]);
-  const replacementRef=useRef<string|undefined>(undefined);
+  const [autofill, setAutofill] = useState<{
+    host: HTMLElement;
+    group: string;
+    query: string;
+    fields: AutofillField[];
+  } | null>(null);
+  useEffect(() => setAutofill(null), [step, variant, generation]);
+  const replacementRef = useRef<string | undefined>(undefined);
   const busyRef = useRef(false);
   const revisionConflict = useRef(false),
     saveChain = useRef<Promise<unknown>>(Promise.resolve()),
@@ -126,7 +154,13 @@ function ReferenceForm({ openLegacy, homeTeamOhio, offerClosingGifts }: {
         fields: { ...ref.current.fields, ...readFields(root.current) },
       };
     const current = structuredClone(ref.current);
-    if (homeTeamOhio) delete current.fields.service;
+    current.version = 2;
+    current.step = step;
+    current.fields.directContact = "copy_agent";
+    if (homeTeamOhio) {
+      delete current.fields.service;
+      delete current.fields.loopAdded;
+    }
     return current;
   }
   function changed() {
@@ -144,7 +178,12 @@ function ReferenceForm({ openLegacy, homeTeamOhio, offerClosingGifts }: {
           throw Error(
             "This draft changed in another tab. Reopen its saved version before saving again.",
           );
-        const payload = {...normalizeReference(value, code),...(replacementRef.current?{replacesMatterId:replacementRef.current}:{})},
+        const payload = {
+            ...normalizeReference(value, code),
+            ...(replacementRef.current
+              ? { replacesMatterId: replacementRef.current }
+              : {}),
+          },
           current = draft.current;
         try {
           const next = current
@@ -156,13 +195,6 @@ function ReferenceForm({ openLegacy, homeTeamOhio, offerClosingGifts }: {
             : await mutate<Draft>("/api/v1/intake/drafts", { payload });
           draft.current = next;
           if (changeAtStart === changes.current) setDirty(false);
-          setSaved(
-            "Saved " +
-              new Date().toLocaleTimeString("en-US", {
-                hour: "numeric",
-                minute: "2-digit",
-              }),
-          );
           return next;
         } catch (e) {
           if (/changed|revision|another/i.test((e as Error).message))
@@ -231,7 +263,10 @@ function ReferenceForm({ openLegacy, homeTeamOhio, offerClosingGifts }: {
     if (!allowed || !root.current) return;
     const el = root.current;
     if (homeTeamOhio) {
-      const service = el.querySelector<HTMLElement>('[name="service"]')
+      el.querySelector('[name="loopAdded"]')?.closest(".card")?.remove();
+      el.querySelector(".loopremind")?.remove();
+      const service = el
+        .querySelector<HTMLElement>('[name="service"]')
         ?.closest<HTMLElement>(".card");
       const giftPayment = el.querySelector<HTMLElement>("#payBtn");
       for (const control of [service, giftPayment]) {
@@ -242,14 +277,18 @@ function ReferenceForm({ openLegacy, homeTeamOhio, offerClosingGifts }: {
     }
     if (!Object.keys(ref.current.fields).length) {
       const q = new URLSearchParams(location.search);
-      replacementRef.current=q.get("replaces")||undefined;
+      replacementRef.current = q.get("replaces") || undefined;
       const side = q.get("side") === "seller" ? "seller" : "buyer";
       const requested = q.get("variant");
       const desired =
         requested && Object.hasOwn(referenceTemplates, requested)
-          ? (requested as ReferenceVariant)
+          ? homeTeamOhio
+            ? requested.startsWith("seller")
+              ? "seller-compliance"
+              : "buyer-compliance"
+            : (requested as ReferenceVariant)
           : ((side +
-              (q.get("package") === "complete"
+              (homeTeamOhio || q.get("package") === "complete"
                 ? "-compliance"
                 : "")) as ReferenceVariant);
       if (desired !== variant) {
@@ -263,7 +302,9 @@ function ReferenceForm({ openLegacy, homeTeamOhio, offerClosingGifts }: {
       ref.current.fields = readFields(el);
     }
     const fields = ref.current.fields;
-    if (!fields.directContact) fields.directContact = "copy_agent";
+    fields.directContact = "copy_agent";
+    el.querySelector("#doneName")!.textContent =
+      actor!.name.trim().split(/\s+/)[0] || "there";
     el.querySelector("[data-agent-name]")!.textContent = actor!.name;
     el.querySelector("[data-agent-email]")!.textContent = actor!.email;
     el.querySelector("#buyers")!.replaceChildren();
@@ -284,15 +325,6 @@ function ReferenceForm({ openLegacy, homeTeamOhio, offerClosingGifts }: {
           variant.startsWith("seller") ? "seller" : "buyer",
         );
     }
-    const contractCard = el.querySelector("#contractDocs")!.closest(".card")!;
-    if ((homeTeamOhio || variant.endsWith("compliance")) && !contractCard.querySelector("[data-contract-location]")) {
-      const location = document.createElement("div");
-      location.className = "field";
-      location.dataset.contractLocation = "";
-      location.innerHTML =
-        '<label class="lbl" for="contractLocation">Dotloop transaction name</label><input type="text" id="contractLocation" name="contractLocation" placeholder="If different from the property address"><p class="hint">Upload the executed contract or identify the Dotloop transaction by name or property address. No document URL is needed. A Dotloop reference does not confirm retrieval.</p>';
-      contractCard.append(location);
-    }
     setFields(el, fields);
     syncConditions(el);
     renderStep(el, step, snapshot(), homeTeamOhio, offerClosingGifts);
@@ -300,7 +332,14 @@ function ReferenceForm({ openLegacy, homeTeamOhio, offerClosingGifts }: {
     ref.current.fields = { ...fields, ...readFields(el) };
   }, [allowed, variant, generation, actor?.name, actor?.email, homeTeamOhio]);
   useEffect(() => {
-    if (root.current) renderStep(root.current, step, snapshot(), homeTeamOhio, offerClosingGifts);
+    if (root.current)
+      renderStep(
+        root.current,
+        step,
+        snapshot(),
+        homeTeamOhio,
+        offerClosingGifts,
+      );
   }, [step, receipt]);
   useEffect(() => {
     const el = root.current;
@@ -404,7 +443,7 @@ function ReferenceForm({ openLegacy, homeTeamOhio, offerClosingGifts }: {
   }
   async function go(next: number) {
     check();
-    await persist();
+    await persist({ ...snapshot(), step: next });
     setStep(next);
     window.scrollTo({ top: 0 });
     requestAnimationFrame(() =>
@@ -416,10 +455,12 @@ function ReferenceForm({ openLegacy, homeTeamOhio, offerClosingGifts }: {
   async function submit() {
     check();
     const value = snapshot();
-    const uploaded=Boolean(value.uploads.contractDocs?.length);
-    const compliance=value.variant.endsWith('compliance');
+    const uploaded = Boolean(value.uploads.contractDocs?.length);
+    const compliance = value.variant.endsWith("compliance");
     if (!uploaded && !compliance && !homeTeamOhio)
-      throw Error("Contract to Close requires an uploaded executed contract. Save a draft at any point.");
+      throw Error(
+        "Contract to Close requires an uploaded executed contract. Save a draft at any point.",
+      );
     const current = await persist();
     const result = await mutate<{
       submission: { id: string };
@@ -468,14 +509,24 @@ function ReferenceForm({ openLegacy, homeTeamOhio, offerClosingGifts }: {
           if (x.value === "cash") x.checked = false;
         });
     }
-    if(!el.name)return;
-    if(autofill&&autofill.fields.some(f=>f.name===el.name))setAutofill({...autofill,query:autofill.fields.slice(0,2).some(f=>f.name===el.name)?el.value:autofill.query,fields:autofill.fields.map(f=>({...f,current:root.current?.querySelector<HTMLInputElement>(`[name="${f.name}"]`)?.value||''}))});
+    if (!el.name) return;
+    if (autofill && autofill.fields.some((f) => f.name === el.name))
+      setAutofill({
+        ...autofill,
+        query: autofill.fields.slice(0, 2).some((f) => f.name === el.name)
+          ? el.value
+          : autofill.query,
+        fields: autofill.fields.map((f) => ({
+          ...f,
+          current:
+            root.current?.querySelector<HTMLInputElement>(`[name="${f.name}"]`)
+              ?.value || "",
+        })),
+      });
     changed();
     const value = snapshot();
     if (el.name === "service" || el.name === "side") {
-      const compliance = homeTeamOhio
-        ? variant.endsWith("-compliance")
-        : value.fields.service === "ctcc";
+      const compliance = homeTeamOhio ? true : value.fields.service === "ctcc";
       value.variant = (String(value.fields.side) +
         (compliance ? "-compliance" : "")) as ReferenceVariant;
       ref.current = value;
@@ -487,28 +538,89 @@ function ReferenceForm({ openLegacy, homeTeamOhio, offerClosingGifts }: {
     }
     syncConditions(root.current!);
   }
-  function suggest(event:React.FocusEvent<HTMLDivElement>){
-    if(actor?.role!=='coordinator'||busyRef.current||receipt||!(event.target instanceof HTMLInputElement))return;
-    const input=event.target;if(input.closest('[data-business-suggestion]'))return;
-    const groups:Record<string,string[]>={co:['co_brokerage','co_name','co_email','co_phone'],t:['t_co','t_contact','t_email','t_phone'],l:['l_co','l_officer','l_email','l_phone']};
-    const group=Object.keys(groups).find(key=>groups[key].slice(0,2).includes(input.name));if(!group)return;
-    const labels=['Company','Contact name','Email','Phone'];
-    const props=['company','name','email','phone'] as const;
-    setAutofill({host:input.closest<HTMLElement>('.field')!,group,query:input.value,fields:groups[group].map((name,i)=>({name,label:labels[i],current:(root.current?.querySelector<HTMLInputElement>(`[name="${name}"]`)?.value)||'',incoming:(contact:BusinessContact)=>i===0?contact.company||(['title_company','lender'].includes(contact.kind)?contact.name:''):contact[props[i]]}))});
+  function suggest(event: React.FocusEvent<HTMLDivElement>) {
+    if (
+      actor?.role !== "coordinator" ||
+      busyRef.current ||
+      receipt ||
+      !(event.target instanceof HTMLInputElement)
+    )
+      return;
+    const input = event.target;
+    if (input.closest("[data-business-suggestion]")) return;
+    const groups: Record<string, string[]> = {
+      co: ["co_brokerage", "co_name", "co_email", "co_phone"],
+      t: ["t_co", "t_contact", "t_email", "t_phone"],
+      l: ["l_co", "l_officer", "l_email", "l_phone"],
+    };
+    const group = Object.keys(groups).find((key) =>
+      groups[key].slice(0, 2).includes(input.name),
+    );
+    if (!group) return;
+    const labels = ["Company", "Contact name", "Email", "Phone"];
+    const props = ["company", "name", "email", "phone"] as const;
+    setAutofill({
+      host: input.closest<HTMLElement>(".field")!,
+      group,
+      query: input.value,
+      fields: groups[group].map((name, i) => ({
+        name,
+        label: labels[i],
+        current:
+          root.current?.querySelector<HTMLInputElement>(`[name="${name}"]`)
+            ?.value || "",
+        incoming: (contact: BusinessContact) =>
+          i === 0
+            ? contact.company ||
+              (["title_company", "lender"].includes(contact.kind)
+                ? contact.name
+                : "")
+            : contact[props[i]],
+      })),
+    });
   }
-  async function applyContact(contact:BusinessContact,values:Record<string,string>){
-    if(!autofill||busyRef.current||receipt)return;
-    const latest=autofill.fields.map(f=>({...f,current:root.current?.querySelector<HTMLInputElement>(`[name="${f.name}"]`)?.value||''}));
-    if(latest.some((f,i)=>f.current!==autofill.fields[i].current)){setAutofill({...autofill,fields:latest});setError('Contact fields changed. Review the current values before applying the saved contact.');return;}
-    for(const [name,value] of Object.entries(values)){const input=root.current?.querySelector<HTMLInputElement>(`[name="${name}"]`);if(input)input.value=value;}
-    ref.current.fields['directory_'+autofill.group]=JSON.stringify({...businessContactSnapshot(contact),appliedFields:Object.keys(values)});changed();
-    await run(async()=>{await persist();await mutate(`/api/v1/contacts/${contact.id}/usage`,{expectedRevision:contact.revision});});setAutofill(null);
+  async function applyContact(
+    contact: BusinessContact,
+    values: Record<string, string>,
+  ) {
+    if (!autofill || busyRef.current || receipt) return;
+    const latest = autofill.fields.map((f) => ({
+      ...f,
+      current:
+        root.current?.querySelector<HTMLInputElement>(`[name="${f.name}"]`)
+          ?.value || "",
+    }));
+    if (latest.some((f, i) => f.current !== autofill.fields[i].current)) {
+      setAutofill({ ...autofill, fields: latest });
+      setError(
+        "Contact fields changed. Review the current values before applying the saved contact.",
+      );
+      return;
+    }
+    for (const [name, value] of Object.entries(values)) {
+      const input = root.current?.querySelector<HTMLInputElement>(
+        `[name="${name}"]`,
+      );
+      if (input) input.value = value;
+    }
+    ref.current.fields["directory_" + autofill.group] = JSON.stringify({
+      ...businessContactSnapshot(contact),
+      appliedFields: Object.keys(values),
+    });
+    changed();
+    await run(async () => {
+      await persist();
+      await mutate(`/api/v1/contacts/${contact.id}/usage`, {
+        expectedRevision: contact.revision,
+      });
+    });
+    setAutofill(null);
   }
   function click(e: React.MouseEvent<HTMLDivElement>) {
     const target = e.target as Element,
       button = target.closest<HTMLButtonElement>("button");
     if (!button) return;
-    if (busy || (receipt && button.id !== "restart")) {
+    if (busy || (receipt && !["restart", "doneFiles"].includes(button.id))) {
       e.preventDefault();
       return;
     }
@@ -517,9 +629,8 @@ function ReferenceForm({ openLegacy, homeTeamOhio, offerClosingGifts }: {
       void run(() => go(Number(idx)));
       return;
     }
-    if (button.hasAttribute("data-preferences")) {
-      setShowDrafts(true);
-      window.scrollTo({ top: 0 });
+    if (button.id === "doneFiles") {
+      location.href = "/portal";
       return;
     }
     if (button.id === "next") {
@@ -632,8 +743,22 @@ function ReferenceForm({ openLegacy, homeTeamOhio, offerClosingGifts }: {
       return;
     }
     draft.current = savedDraft;
-    replacementRef.current=typeof savedDraft.payload.replacesMatterId==="string"?savedDraft.payload.replacesMatterId:undefined;
+    replacementRef.current =
+      typeof savedDraft.payload.replacesMatterId === "string"
+        ? savedDraft.payload.replacesMatterId
+        : undefined;
     ref.current = structuredClone(savedDraft.payload.referenceIntake);
+    const old = ref.current.fields;
+    if (ref.current.version === 1) {
+      old.hasFee = old.fee ? "yes" : "no";
+      old.married = old.buyerRel === "Married" ? "yes" : "no";
+      if (old.buyerRel === "Engaged / partners") old.buyerRel = "Engaged";
+    }
+    ref.current.version = 2;
+    if (homeTeamOhio)
+      ref.current.variant = ref.current.variant.startsWith("seller")
+        ? "seller-compliance"
+        : "buyer-compliance";
     packageRef.current = ref.current.variant.endsWith("compliance")
       ? "complete"
       : "essentials";
@@ -642,11 +767,19 @@ function ReferenceForm({ openLegacy, homeTeamOhio, offerClosingGifts }: {
     uploads.clear();
     setVariant(ref.current.variant);
     setGeneration((x) => x + 1);
-    setStep(0);
+    setStep(
+      Math.max(0, Math.min(5, savedDraft.payload.referenceIntake.step || 0)),
+    );
     setDirty(false);
-    setShowDrafts(false);
-    setSaved("Saved draft opened");
+    setSaved("");
   }
+  const openedInitial = useRef(false);
+  useEffect(() => {
+    if (!allowed || !root.current || openedInitial.current) return;
+    const id = new URLSearchParams(location.search).get("draft");
+    openedInitial.current = true;
+    if (id) void run(() => open(id));
+  }, [allowed]);
   if (session.loading) return <p>Opening your authenticated intake…</p>;
   if (!allowed)
     return (
@@ -662,97 +795,22 @@ function ReferenceForm({ openLegacy, homeTeamOhio, offerClosingGifts }: {
   return (
     <div className="weatherly-intake">
       <div className="proto">
-        <span>
-          {variant.includes("compliance")
-            ? "Contract to Close + Compliance"
-            : "Contract to Close"}{" "}
-          · {variant.startsWith("seller") ? "Seller" : "Buyer"} version
-        </span>
-        <span
-          style={{
-            display: "flex",
-            gap: 16,
-            alignItems: "center",
-            flexWrap: "wrap",
-          }}
+        <Link href="/portal">← Your portal</Link>
+        <button
+          disabled={busy || !!receipt}
+          type="button"
+          onClick={() =>
+            void run(async () => {
+              await persist();
+              await drafts.refresh();
+              setSaved("Saved ✓");
+              window.setTimeout(() => setSaved(""), 2200);
+            })
+          }
         >
-          <Link href="/portal">Your portal</Link>
-          <button
-            disabled={busy || !!receipt}
-            onClick={() =>
-              void run(async () => {
-                await persist();
-                await drafts.refresh();
-              })
-            }
-          >
-            Save draft
-          </button>
-          <button
-            disabled={busy || !!receipt}
-            onClick={() => {
-              setShowDrafts(!showDrafts);
-              void drafts.refresh();
-            }}
-          >
-            Resume & preferences
-          </button>
-          {homeTeamOhio ? <span>Home Team Ohio</span> : <span>
-            {variant.endsWith("compliance") ? "$515" : "$425"} USD · Full
-            Listing coming soon
-          </span>}
-        </span>
+          {saved === "Saved ✓" ? "Saved ✓" : "Save draft"}
+        </button>
       </div>
-      {showDrafts && (
-        <div className="draft-tools">
-          <p>Saved drafts</p>
-          {drafts.loading ? (
-            <p>Loading…</p>
-          ) : drafts.error ? (
-            <p role="alert">
-              {drafts.error}
-              <button onClick={() => void drafts.refresh()}>Retry</button>
-            </p>
-          ) : (
-            (drafts.data || [])
-              .filter((x) => x.status === "draft")
-              .map((x) => (
-                <button
-                  key={x.id}
-                  disabled={busy || !!receipt}
-                  onClick={() => void run(() => open(x.id))}
-                >
-                  {String(x.payload.propertyAddress || "Untitled transaction")}{" "}
-                  ·{" "}
-                  {x.payload.referenceIntake?.variant || x.payload.packageCode}
-                </button>
-              ))
-          )}
-          <label>
-            Client communication{" "}
-            <select
-              aria-label="Client communication preference"
-              disabled={busy || !!receipt}
-              value={String(ref.current.fields.directContact || "copy_agent")}
-              onChange={(e) => {
-                if (busyRef.current || receipt) return;
-                ref.current.fields.directContact = e.target.value;
-                changed();
-                if (root.current) renderStep(root.current, step, snapshot(), homeTeamOhio, offerClosingGifts);
-              }}
-            >
-              <option value="copy_agent">
-                Contact clients directly and copy me
-              </option>
-              <option value="through_agent">Communicate through me only</option>
-            </select>
-          </label>
-          {!homeTeamOhio && <p>
-            Contract to Close: $425. Contract to Close + Compliance: $515. Full
-            Listing is coming soon.
-          </p>}
-        </div>
-      )}
       {error && (
         <p className="save-message" role="alert">
           {error}
@@ -761,30 +819,6 @@ function ReferenceForm({ openLegacy, homeTeamOhio, offerClosingGifts }: {
       {(uploads.selectionError || uploads.completionError) && (
         <p className="save-message" role="alert">
           {uploads.selectionError || uploads.completionError}
-        </p>
-      )}
-      {saved && (
-        <p
-          className="save-message"
-          style={{
-            position: "fixed",
-            bottom: 8,
-            right: 8,
-            zIndex: 10,
-            borderRadius: 8,
-            fontSize: 12,
-          }}
-          role="status"
-        >
-          {saved}
-        </p>
-      )}
-      {receipt && (
-        <p className="save-message" role="status">
-          Saved receipt {receipt.id} ·{" "}
-          <Link href="/portal">
-            Return to your portal
-          </Link>
         </p>
       )}
       <fieldset
@@ -826,10 +860,28 @@ function ReferenceForm({ openLegacy, homeTeamOhio, offerClosingGifts }: {
               addFiles(drop.dataset.drop!, e.dataTransfer.files);
             }
           }}
-          dangerouslySetInnerHTML={{ __html: intakeOfferingHtml(referenceTemplates[variant], offerClosingGifts) }}
+          dangerouslySetInnerHTML={{
+            __html: intakeOfferingHtml(
+              referenceTemplates[variant],
+              offerClosingGifts,
+            ),
+          }}
         />
       </fieldset>
-      {autofill&&actor?.role==="coordinator"&&createPortal(<ContactAutofill key={JSON.stringify(autofill.fields.map(f=>[f.name,f.current]))} fields={autofill.fields} query={autofill.query} busy={busy} onApply={applyContact}/>,autofill.host)}
+      {autofill &&
+        actor?.role === "coordinator" &&
+        createPortal(
+          <ContactAutofill
+            key={JSON.stringify(
+              autofill.fields.map((f) => [f.name, f.current]),
+            )}
+            fields={autofill.fields}
+            query={autofill.query}
+            busy={busy}
+            onApply={applyContact}
+          />,
+          autofill.host,
+        )}
     </div>
   );
 }

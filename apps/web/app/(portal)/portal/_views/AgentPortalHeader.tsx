@@ -1,14 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { api } from "@weatherly/ui";
 import { PortalBrand } from "./PortalBrand";
+import { useData } from "../../../(workspace)/workspace/_components/data";
 import s from "../_components/portal.module.css";
 
 export function AgentPortalHeader() {
   const pathname = usePathname();
+  const drafts = useData<{ id: string }[]>("/api/v1/intake/drafts");
+  useEffect(() => {
+    const refresh = () => void drafts.refresh();
+    window.addEventListener("weatherly:drafts", refresh);
+    return () => window.removeEventListener("weatherly:drafts", refresh);
+  }, [drafts.refresh]);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   async function signOut() {
@@ -22,6 +29,7 @@ export function AgentPortalHeader() {
       setBusy(false);
     }
   }
+  const draftsPage = pathname === "/portal/drafts";
   const calendar = pathname === "/portal/calendar";
   const account = pathname === "/account";
   return (
@@ -36,7 +44,9 @@ export function AgentPortalHeader() {
         >
           <Link
             href="/portal"
-            aria-current={!calendar && !account ? "page" : undefined}
+            aria-current={
+              !calendar && !account && !draftsPage ? "page" : undefined
+            }
           >
             Files
           </Link>
@@ -45,6 +55,12 @@ export function AgentPortalHeader() {
             aria-current={calendar ? "page" : undefined}
           >
             Calendar
+          </Link>
+          <Link
+            href="/portal/drafts"
+            aria-current={draftsPage ? "page" : undefined}
+          >
+            Drafts{drafts.data?.length ? ` (${drafts.data.length})` : ""}
           </Link>
           <span className={s.navDivider} aria-hidden="true" />
           <Link href="/account" aria-current={account ? "page" : undefined}>

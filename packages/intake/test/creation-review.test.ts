@@ -735,3 +735,66 @@ describe("creation review", () => {
     ).rejects.toMatchObject({ code: "CREATION_REVIEW_DELETED" });
   });
 });
+
+it("copies a submitted inspection date and time into the confirmed checklist's Scheduled line", async () => {
+  const pending = await prisma.matter.create({
+    data: {
+      title: "Typed inspection schedule",
+      propertyAddress: "10 Synthetic Schedule Street",
+      side: "buyer",
+      packageCode: "complete",
+      stage: "pending_review",
+      agentId: agent.id,
+    },
+  });
+  const snapshot = {
+    referenceIntake: {
+      version: 2,
+      variant: "buyer-compliance",
+      fields: { insp: "yes", insp_when: "Wed 10/8 at 10:00 AM" },
+      uploads: {},
+      fileNames: {},
+    },
+  };
+  const intake = await prisma.intakeSubmission.create({
+    data: {
+      matterId: pending.id,
+      userId: agent.id,
+      draftId: randomUUID(),
+      idempotencyKey: randomUUID(),
+      snapshot,
+    },
+  });
+  const review = await startCreationReview(owner, {
+    requestId: randomUUID(),
+    intakeId: intake.id,
+  });
+  await confirmCreationReview(owner, review.id, confirmation(review.revision), {
+    ...hooks,
+    async seedChecklist(tx, matterId) {
+      await tx.task.create({
+        data: {
+          matterId,
+          title: "Home Inspections",
+          stepKey: "inspections",
+          kind: "checklist",
+          details: { scheduled: true },
+        },
+      });
+    },
+  });
+  const step = await prisma.task.findFirstOrThrow({
+    where: { matterId: pending.id, stepKey: "inspections" },
+  });
+  expect(step.details).toMatchObject({
+    scheduled: true,
+    appointmentText: "Wed 10/8 at 10:00 AM",
+  });
+  expect(
+    (
+      await prisma.intakeSubmission.findUniqueOrThrow({
+        where: { id: intake.id },
+      })
+    ).snapshot,
+  ).toEqual(snapshot);
+});

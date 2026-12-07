@@ -249,7 +249,7 @@ export async function resolveMergeFields(
         return text(data.company ?? data.homeWarrantyCompany);
       if (source.property === "schedule") {
         const value = text(data.appointmentAt);
-        if (!value) return "";
+        if (!value) return text(data.appointmentText);
         const at = new Date(value);
         if (!Number.isFinite(at.valueOf())) return "";
         return [

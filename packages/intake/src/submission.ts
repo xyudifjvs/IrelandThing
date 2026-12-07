@@ -1,4 +1,7 @@
-import { serviceSettings, intakeWithoutGifts } from "@weatherly/platform/service-settings";
+import {
+  serviceSettings,
+  intakeWithoutGifts,
+} from "@weatherly/platform/service-settings";
 import { getAgentMembership } from "@weatherly/identity/membership";
 import { htoServiceCode } from "@weatherly/platform/handoff-contracts";
 import { z } from "zod";
@@ -72,6 +75,37 @@ export async function saveIntakeDraft(
     return tx.intakeDraft.findUniqueOrThrow({ where: { id } });
   });
 }
+export async function deleteIntakeDraft(
+  actor: Principal,
+  id: string,
+  raw: unknown,
+) {
+  permitted(actor);
+  const { expectedRevision } = z
+    .object({ expectedRevision: revision })
+    .strict()
+    .parse(raw);
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "IntakeDraft" WHERE "id" = ${id} FOR UPDATE`;
+    await draftFor(actor, id, tx);
+    const removed = await tx.intakeDraft.deleteMany({
+      where: {
+        id,
+        userId: actor.id,
+        status: "draft",
+        revision: expectedRevision,
+      },
+    });
+    if (!removed.count)
+      throw new HttpError(
+        409,
+        "REVISION_CONFLICT",
+        "Draft changed or was submitted; refresh first.",
+      );
+    await audit(tx, actor, "intake.draft_deleted", "IntakeDraft", id, null, {});
+    return { deleted: true };
+  });
+}
 function assertActiveReceipt(receipt: { deletedAt: Date | null }) {
   if (receipt.deletedAt)
     throw new HttpError(410, "INTAKE_DELETED", "This intake has been deleted.");
@@ -92,6 +126,7 @@ export async function submitIntake(
     .parse(input);
   try {
     return await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "IntakeDraft" WHERE "id" = ${id} FOR UPDATE`;
       const draft = await draftFor(actor, id, tx);
       const existing = await tx.intakeSubmission.findUnique({
         where: { draftId: id },
@@ -112,14 +147,26 @@ export async function submitIntake(
         };
       }
       const { offerClosingGifts } = await serviceSettings(tx);
-      const data = intakePayload.parse(offerClosingGifts ? draft.payload : intakeWithoutGifts(draft.payload as Record<string, unknown>));
+      const data = intakePayload.parse(
+        offerClosingGifts
+          ? draft.payload
+          : intakeWithoutGifts(draft.payload as Record<string, unknown>),
+      );
+      // This applies only to a new receipt; existing transactions and snapshots are immutable.
+      data.directContact = "copy_agent";
+      if (data.referenceIntake)
+        data.referenceIntake.fields.directContact = "copy_agent";
       const membership = await getAgentMembership(draft.userId, tx);
       const { business, rosterAgentId } = membership;
-      const packageCode = business === "hto" ? htoServiceCode : data.packageCode;
+      const packageCode =
+        business === "hto" ? htoServiceCode : data.packageCode;
       assertSubmissionReady(data, business, offerClosingGifts);
-      const catalog = business === "weatherly"
-        ? await tx.catalogItem.findUnique({ where: { code: data.packageCode } })
-        : null;
+      const catalog =
+        business === "weatherly"
+          ? await tx.catalogItem.findUnique({
+              where: { code: data.packageCode },
+            })
+          : null;
       if (business === "weatherly" && !catalog?.approved)
         throw new HttpError(
           409,
@@ -138,17 +185,19 @@ export async function submitIntake(
             data.referenceIntake?.fields,
           ),
         },
-        ...(catalog ? {
-          serviceSnapshot: {
-            code: catalog.code,
-            name: catalog.name,
-            revision: catalog.revision,
-            priceCents: catalog.priceCents,
-            currency: catalog.currency,
-            dueAtClosing: true,
-            noFeeIfTerminatedBeforeClosing: true,
-          },
-        } : {}),
+        ...(catalog
+          ? {
+              serviceSnapshot: {
+                code: catalog.code,
+                name: catalog.name,
+                revision: catalog.revision,
+                priceCents: catalog.priceCents,
+                currency: catalog.currency,
+                dueAtClosing: true,
+                noFeeIfTerminatedBeforeClosing: true,
+              },
+            }
+          : {}),
       };
       const snapshot = {
         ...intakeDetails,

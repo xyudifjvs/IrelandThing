@@ -955,16 +955,6 @@ export default function LegacyIntake({
                 <Plus size={13} />
                 Add another {d.side}
               </button>
-              <h3>May we contact your client directly?</h3>
-              <Choices
-                name="contact"
-                value={d.directContact}
-                options={[
-                  ["copy_agent", "Yes, copy me on everything"],
-                  ["through_agent", "No, only through me"],
-                ]}
-                onChange={(v) => update({ directContact: v })}
-              />
             </>
           )}
           {step === 3 && (
@@ -1281,12 +1271,6 @@ export default function LegacyIntake({
                           `${c.name}${c.relationship ? " (" + c.relationship + ")" : ""}${c.email ? " · " + c.email : ""}${c.phone ? " · " + c.phone : ""}`,
                       )
                       .join("\n") || "Not provided",
-                  ],
-                  [
-                    "Contact permission",
-                    d.directContact === "copy_agent"
-                      ? "Direct contact permitted; copy agent"
-                      : "Contact only through agent",
                   ],
                   [
                     "Title",

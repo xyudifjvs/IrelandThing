@@ -483,3 +483,13 @@ describe("minute precision scheduling", () => {
     expect(html).toContain("Synthetic Office");
   });
 });
+
+it("shows an agent's typed inspection schedule without inventing an instant", () => {
+  const html = renderStep(
+    task({
+      stepKey: "inspections",
+      details: { scheduled: true, appointmentText: "Wed 10/8 at 10:00 AM" },
+    }),
+  );
+  expect(html).toContain("Scheduled · Wed 10/8 at 10:00 AM");
+});

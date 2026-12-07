@@ -1,12 +1,19 @@
 import type { ReferenceVariant } from "./reference-templates";
 export type ReferenceIntake = {
-  version: 1;
+  version: 1 | 2;
+  step?: number;
   variant: ReferenceVariant;
   fields: Record<string, string | boolean>;
   uploads: Record<string, string[]>;
   fileNames: Record<string, string>;
 };
 export const fieldLabels: Record<string, string> = {
+  married: "Clients married to each other",
+  hasFee: "Brokerage fee charged",
+  insp: "Inspections",
+  insp_when: "Inspection date & time",
+  policyDotloop: "Previous title policy already in Dotloop",
+  loopAdded: "Dotloop access",
   contractLocation: "Executed contract location",
   directContact: "Client communication preference",
   service: "Service",
@@ -64,6 +71,16 @@ export function answerLabel(key: string, side = "buyer") {
 export function answerText(key: string, value: string | boolean) {
   if (typeof value === "boolean") return value ? "Yes" : "No";
   const choices: Record<string, Record<string, string>> = {
+    insp: {
+      yes: "Scheduled",
+      notyet: "Not yet scheduled",
+      waived: "Buyer is waiving inspections",
+    },
+    loopAdded: {
+      yes: "Already added Ireland",
+      after: "Will add Ireland after submitting",
+    },
+    emd: { yes: "Yes", no: "No", na: "N/A – not held by my brokerage" },
     service: {
       ctc: "Contract to Close",
       ctcc: "Contract to Close + Compliance",
@@ -95,7 +112,18 @@ export function answerText(key: string, value: string | boolean) {
       request: "Request documents",
     },
   };
-  if (["cash", "addl", "emd", "hoa", "hoaSent", "mls", "gift"].includes(key))
+  if (
+    [
+      "married",
+      "hasFee",
+      "cash",
+      "addl",
+      "hoa",
+      "hoaSent",
+      "mls",
+      "gift",
+    ].includes(key)
+  )
     return value === "yes" ? "Yes" : value === "no" ? "No" : value;
   const dictionary = Object.hasOwn(choices, key) ? choices[key] : undefined;
   return dictionary && Object.hasOwn(dictionary, value)
@@ -103,11 +131,23 @@ export function answerText(key: string, value: string | boolean) {
     : value;
 }
 export function normalizeReference(ref: ReferenceIntake, packageCode: string) {
+  ref = {
+    ...ref,
+    version: 2,
+    fields: { ...ref.fields, directContact: "copy_agent" },
+  };
+  if (ref.fields.hasFee === "no") ref.fields.fee = "";
+  for (const key of ["gift", "tier", "giftOpt", "giftAgree"])
+    delete ref.fields[key];
   const f = ref.fields,
     v = (key: string) => String(f[key] ?? "");
   const side = ref.variant.startsWith("seller") ? "seller" : "buyer";
   const relation =
-    v("buyerRel") === "other" ? v("buyerRelOther") : v("buyerRel");
+    v("married") === "yes"
+      ? "Married"
+      : v("buyerRel") === "other"
+        ? v("buyerRelOther")
+        : v("buyerRel");
   const clients = [
     ...new Set(
       Object.keys(f)
@@ -149,8 +189,7 @@ export function normalizeReference(ref: ReferenceIntake, packageCode: string) {
     documentIds: [...new Set(Object.values(ref.uploads).flat())],
     clients,
     relationship: relation,
-    directContact:
-      v("directContact") === "through_agent" ? "through_agent" : "copy_agent",
+    directContact: "copy_agent",
     title: handling(
       "t",
       v("title") === "mls"
@@ -183,16 +222,9 @@ export function normalizeReference(ref: ReferenceIntake, packageCode: string) {
               ? "received_sent"
               : "sent_buyers_agent"
             : "mls_dotloop_send",
-    priorPolicy: "not_applicable",
+    priorPolicy: f.policyDotloop ? "dotloop_send" : "not_applicable",
     notes: v("notes"),
-    gift:
-      v("gift") === "yes"
-        ? {
-            requested: true,
-            tier: (v("tier") || "Classic").toLowerCase(),
-            choice: v("giftOpt"),
-          }
-        : { requested: false },
+    gift: { requested: false },
     referenceIntake: ref,
   };
 }

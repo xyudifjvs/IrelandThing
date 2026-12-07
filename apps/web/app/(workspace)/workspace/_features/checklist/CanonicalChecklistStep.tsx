@@ -145,7 +145,7 @@ export function CanonicalChecklistStep({
         "Scheduled",
         scheduledAt
           ? scheduledAppointment(scheduledAt, timeZone || "America/New_York")
-          : "Details to come",
+          : task.details.appointmentText || "Details to come",
         task.details.appointmentPlace,
       ]
         .filter(Boolean)

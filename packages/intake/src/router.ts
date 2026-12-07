@@ -7,9 +7,18 @@ import { asyncHandler, principal } from "@weatherly/platform";
 import { getIntakeSubmission, listIntakeSubmissions } from "./queries";
 import { createTransactionFromIntake } from "./legacy-creation";
 import { deleteIntake, type BeforeIntakeDelete } from "./delete-intake";
-import { draftFor, permitted, saveIntakeDraft, submitIntake } from "./submission";
+import {
+  draftFor,
+  permitted,
+  saveIntakeDraft,
+  submitIntake,
+  deleteIntakeDraft,
+} from "./submission";
 
-export function createIntakeRouter({ beforeDelete, canonicalCreation = false }: {
+export function createIntakeRouter({
+  beforeDelete,
+  canonicalCreation = false,
+}: {
   beforeDelete?: BeforeIntakeDelete;
   canonicalCreation?: boolean;
 } = {}) {
@@ -18,19 +27,55 @@ export function createIntakeRouter({ beforeDelete, canonicalCreation = false }: 
     r.delete(
       "/submissions/:id",
       asyncHandler(async (req, res) =>
-        res.json(await deleteIntake(principal(req), String(req.params.id), req.body, beforeDelete)),
+        res.json(
+          await deleteIntake(
+            principal(req),
+            String(req.params.id),
+            req.body,
+            beforeDelete,
+          ),
+        ),
       ),
     );
-  r.get("/membership", asyncHandler(async (req, res) => {
-    const actor = principal(req);
-    permitted(actor);
-    res.set("Cache-Control", "private, no-store");
-    const { business } = await getAgentMembership(actor.id);
-    res.json({ business, offerClosingGifts: (await serviceSettings()).offerClosingGifts });
-  }));
-  r.get("/submissions", asyncHandler(async (req, res) => res.json(await listIntakeSubmissions(principal(req), req.query))));
-  r.get("/submissions/:id", asyncHandler(async (req, res) => res.json(await getIntakeSubmission(principal(req), String(req.params.id)))));
-  r.post("/submissions/:id/create-transaction", asyncHandler(async (req, res) => res.json(await createTransactionFromIntake(principal(req), String(req.params.id), { resumeOnly: canonicalCreation }))));
+  r.get(
+    "/membership",
+    asyncHandler(async (req, res) => {
+      const actor = principal(req);
+      permitted(actor);
+      res.set("Cache-Control", "private, no-store");
+      const { business } = await getAgentMembership(actor.id);
+      res.json({
+        business,
+        offerClosingGifts: (await serviceSettings()).offerClosingGifts,
+      });
+    }),
+  );
+  r.get(
+    "/submissions",
+    asyncHandler(async (req, res) =>
+      res.json(await listIntakeSubmissions(principal(req), req.query)),
+    ),
+  );
+  r.get(
+    "/submissions/:id",
+    asyncHandler(async (req, res) =>
+      res.json(
+        await getIntakeSubmission(principal(req), String(req.params.id)),
+      ),
+    ),
+  );
+  r.post(
+    "/submissions/:id/create-transaction",
+    asyncHandler(async (req, res) =>
+      res.json(
+        await createTransactionFromIntake(
+          principal(req),
+          String(req.params.id),
+          { resumeOnly: canonicalCreation },
+        ),
+      ),
+    ),
+  );
 
   r.get(
     "/drafts",
@@ -39,7 +84,7 @@ export function createIntakeRouter({ beforeDelete, canonicalCreation = false }: 
       permitted(actor);
       res.json(
         await prisma.intakeDraft.findMany({
-          where: actor.role === "coordinator" ? {} : { userId: actor.id },
+          where: { userId: actor.id, status: "draft" },
           orderBy: { updatedAt: "desc" },
           take: 100,
         }),
@@ -70,6 +115,18 @@ export function createIntakeRouter({ beforeDelete, canonicalCreation = false }: 
     "/drafts/:id",
     asyncHandler(async (req, res) =>
       res.json(await draftFor(principal(req), String(req.params.id))),
+    ),
+  );
+  r.delete(
+    "/drafts/:id",
+    asyncHandler(async (req, res) =>
+      res.json(
+        await deleteIntakeDraft(
+          principal(req),
+          String(req.params.id),
+          req.body,
+        ),
+      ),
     ),
   );
   r.patch(

@@ -1,0 +1,106 @@
+.main {
+  width: min(1120px, 100% - 64px);
+  margin: 52px auto;
+  color: #1e1c1a;
+  font-family: var(--weatherly-font-body), Montserrat, Arial, sans-serif;
+}
+.main h1 {
+  font-family:
+    var(--weatherly-font-heading), "Cormorant Garamond", Georgia, serif;
+  font-size: 48px;
+  font-weight: 600;
+  margin: 0 0 30px;
+}
+.card {
+  max-width: 860px;
+  background: #fff;
+  border: 1px solid #e6dfd4;
+  border-radius: 12px;
+  padding: 20px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.badge {
+  display: inline-block;
+  border-radius: 20px;
+  background: #eee5d7;
+  padding: 3px 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.card h2 {
+  font:
+    600 16px/1.4 Montserrat,
+    Arial,
+    sans-serif;
+  margin: 7px 0 4px;
+}
+.card p {
+  font-size: 14px;
+  color: #5e564e;
+  margin: 0;
+}
+.actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.card button,
+.actions a {
+  font:
+    500 14px/1.4 Montserrat,
+    Arial,
+    sans-serif;
+  border: 1px solid #d9cfc0;
+  background: #fff;
+  color: #1e1c1a;
+  border-radius: 6px;
+  padding: 10px 20px;
+  cursor: pointer;
+  text-decoration: none;
+}
+.actions a {
+  background: #1e1c1a;
+  border-color: #1e1c1a;
+  color: #fff;
+  font-weight: 600;
+}
+.confirm {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  border-top: 1px solid #e6dfd4;
+  padding-top: 16px;
+}
+.confirm p {
+  margin-right: auto;
+}
+@media (max-width: 600px) {
+  .main {
+    width: calc(100% - 32px);
+    margin: 32px auto;
+  }
+  .main h1 {
+    font-size: 38px;
+  }
+  .card {
+    padding: 20px;
+    gap: 16px;
+  }
+  .actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .confirm {
+    flex-wrap: wrap;
+  }
+  .confirm p {
+    width: 100%;
+  }
+}

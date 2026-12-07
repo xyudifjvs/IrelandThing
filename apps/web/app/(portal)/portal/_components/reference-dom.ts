@@ -1,10 +1,5 @@
-import { giftFieldKeys } from "./gift-offering";
 import { buildReferenceReview } from "./reference-review";
-import {
-  answerLabel,
-  answerText,
-  type ReferenceIntake,
-} from "./reference-model";
+import type { ReferenceIntake } from "./reference-model";
 export const escapeHtml = (s: unknown) =>
   String(s).replace(
     /[&<>"']/g,
@@ -134,36 +129,17 @@ export function renderStep(
         })),
       ]),
     );
-    buildReferenceReview(root, ref.variant, files, homeTeamOhio, offerClosingGifts);
-    root
-      .querySelector("#review")!
-      .insertAdjacentHTML(
-        "beforeend",
-        `<dt data-contact-review>Client communication</dt><dd data-contact-review>${ref.fields.directContact === "through_agent" ? "Communicate through my agent only" : "Contact clients directly and copy my agent"}</dd><dd data-contact-review><button type="button" class="link quiet" data-preferences>Change</button></dd>`,
-      );
-    // The prototype review omits contact phones and inactive entries. Make the full
-    // saved snapshot inspectable without changing the supplied summary layout.
-    const extra = document.createElement("details");
-    extra.dataset.fullReview = "";
-    extra.innerHTML =
-      '<summary>All saved answers and documents</summary><dl class="review">' +
-      Object.entries(ref.fields)
-        .filter(([k, v]) => v !== "" && v !== false && (offerClosingGifts || !giftFieldKeys.includes(k)))
-        .map(
-          ([k, v]) =>
-            `<dt>${escapeHtml(answerLabel(k, String(ref.fields.side)))}</dt><dd>${escapeHtml(answerText(k, v))}</dd><dd></dd>`,
-        )
-        .join("") +
-      Object.entries(files)
-        .filter(([, f]) => f.length)
-        .map(
-          ([k, f]) =>
-            `<dt>${escapeHtml({ contractDocs: "Contract documents", hoaFiles: "HOA documents", utilFiles: "Utilities / previous title policy", policyFiles: "Previous title policy" }[k])}</dt><dd>${f.map((x) => escapeHtml(x.name)).join("<br>")}</dd><dd></dd>`,
-        )
-        .join("") +
-      "</dl>";
-    const card = root.querySelector("#review")!.parentElement!;
-    card.querySelector("[data-full-review]")?.remove();
-    card.append(extra);
+    buildReferenceReview(
+      root,
+      ref.variant,
+      files,
+      homeTeamOhio,
+      offerClosingGifts,
+    );
+  }
+  if (step === 6) {
+    root.querySelector("#doneAddr")!.textContent =
+      [ref.fields.a_num, ref.fields.a_street].filter(Boolean).join(" ") ||
+      "your property";
   }
 }

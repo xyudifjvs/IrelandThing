@@ -209,7 +209,9 @@ export async function updateVersionedChecklistTask(
         ...details,
         ...(note !== undefined ? { note } : {}),
         ...(showNoteToAgent !== undefined ? { showNoteToAgent } : {}),
-        ...(appointmentAt !== undefined ? { appointmentAt } : {}),
+        ...(appointmentAt !== undefined
+          ? { appointmentAt, ...(appointmentAt ? { appointmentText: "" } : {}) }
+          : {}),
         ...(appointmentPlace !== undefined ? { appointmentPlace } : {}),
         ...(dateWording !== undefined ? { dateWording } : {}),
         ...(amountCents !== undefined ? { amountCents } : {}),
@@ -227,7 +229,9 @@ export async function updateVersionedChecklistTask(
       ...patch,
       ...(note !== undefined ? { note } : {}),
       ...(showNoteToAgent !== undefined ? { showNoteToAgent } : {}),
-      ...(appointmentAt !== undefined ? { appointmentAt } : {}),
+      ...(appointmentAt !== undefined
+        ? { appointmentAt, ...(appointmentAt ? { appointmentText: "" } : {}) }
+        : {}),
       ...(appointmentPlace !== undefined ? { appointmentPlace } : {}),
       ...(dateWording !== undefined ? { dateWording } : {}),
       ...(amountCents !== undefined ? { amountCents } : {}),

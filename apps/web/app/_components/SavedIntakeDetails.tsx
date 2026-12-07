@@ -62,7 +62,7 @@ function Answers({ entries }: { entries: [string, unknown][] }) {
 function readReference(value: unknown) {
   const record = asRecord(value);
   const uploads = asRecord(record?.uploads);
-  return record?.version === 1 &&
+  return (record?.version === 1 || record?.version === 2) &&
     typeof record.variant === "string" &&
     asRecord(record.fields) &&
     uploads &&

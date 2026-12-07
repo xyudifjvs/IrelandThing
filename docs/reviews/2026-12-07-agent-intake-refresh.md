@@ -1,0 +1,13 @@
+# Agent intake refresh — December 7, 2026
+
+Implemented against the deployed e81d865 release, preserving the earlier website and email work. The six supplied HTML mockups were opened in Chrome and all seven screens were clicked through. The three transparent PNGs were extracted unchanged from the supplied mockups. Application markup is inert; mockup scripts and preview banners are excluded.
+
+Four shared templates cover Weatherly buyer/seller and buyer/seller compliance. HTO always selects the corresponding compliance template and removes Service Level and Dotloop Access/reminder, including their review rows. All variants use the same Weatherly branding. Source references and the extraction generator are retained for reproducibility.
+
+The refreshed answer format is version 2. Version 1 submissions remain readable and unchanged. New submissions copy the agent on direct client communication, omit gifts, and clear the fee when the fee question is answered No. The older draft fallback also omits the communication question. Existing transaction preferences and submitted snapshots are retained. A typed inspection schedule is copied verbatim into the canonical inspections step when the coordinator confirms the transaction; no date or timezone is invented. Entering a structured appointment replaces that imported text.
+
+The Drafts page lists the signed-in agent's active drafts by last save. Draft names use street, then client surname, then side. Version 2 drafts store and restore the current step. Delete uses an inline confirmation and server checks ownership, revision and unsubmitted state. Submitted drafts disappear from the list while their immutable receipt history remains saved. No database migration is needed.
+
+Validation: 754 tests across 101 files passed, TypeScript passed, production build passed, HTTP acceptance passed with no provider calls, deployment safeguards and diff checks passed. The production build initially displayed a Next.js security-upgrade advisory; its documented retry succeeded. Dependency versions were not changed in this intake-only implementation; that existing advisory remains a separate maintenance item.
+
+Browser validation used only synthetic local accounts and disabled providers. All six implemented variants passed all six steps plus submission at desktop and 390px phone widths, with no horizontal overflow. Checks covered uploaded contracts, every new conditional answer, review, current-step resume, thank-you content, HTO exclusions, private draft reads/deletes, inline delete/cancel, count updates and the empty state. The coordinator Intake tab displayed the new answers. No emails were sent and no production intake was submitted.

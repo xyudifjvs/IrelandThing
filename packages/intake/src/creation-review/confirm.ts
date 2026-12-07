@@ -189,6 +189,29 @@ export async function confirmCreationReview(
         timeZone: facts.deadlineTimeZone ?? null,
         dates,
       });
+      const intakeFields = jsonObject(
+        jsonObject(jsonObject(pending?.intake.snapshot).referenceIntake).fields,
+      );
+      if (
+        facts.side === "buyer" &&
+        intakeFields.insp === "yes" &&
+        typeof intakeFields.insp_when === "string" &&
+        intakeFields.insp_when.trim()
+      ) {
+        const inspections = await tx.task.findFirst({
+          where: { matterId: matter.id, stepKey: "inspections" },
+        });
+        if (inspections)
+          await tx.task.update({
+            where: { id: inspections.id },
+            data: {
+              details: {
+                ...jsonObject(inspections.details),
+                appointmentText: intakeFields.insp_when.trim(),
+              },
+            },
+          });
+      }
       await dependencies.seedPeople(tx, actor, matter.id, people);
       for (const [keys, amountCents, company] of [
         [

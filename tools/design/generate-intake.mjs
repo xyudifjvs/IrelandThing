@@ -1,13 +1,13 @@
 // Build-time extraction only. Never execute prototype scripts in the application.
 import fs from "node:fs";
 import postcss from "postcss";
-const base = "design-reference/2026-11-weatherly/originals/";
+const base = "design-reference/2026-12-intake/";
 const out = "apps/web/app/(portal)/portal/_components/";
 const sources = {
-  buyer: "Weatherly Buyer Intake.html",
-  seller: "Weatherly Seller Intake.html",
-  "buyer-compliance": "Weatherly Buyer Compliance Intake.html",
-  "seller-compliance": "Weatherly Seller Compliance Intake.html",
+  buyer: "1-Weatherly-Buyer-Intake.html",
+  seller: "2-Weatherly-Seller-Intake.html",
+  "buyer-compliance": "3-Weatherly-Buyer-Compliance-Intake.html",
+  "seller-compliance": "4-Weatherly-Seller-Compliance-Intake.html",
 };
 const templates = {};
 let css = "";
@@ -29,7 +29,10 @@ for (const [variant, file] of Object.entries(sources)) {
   );
   markup = markup.replaceAll("<h1>", '<h1 tabindex="-1">');
   markup = markup.replace("<main>", '<main id="main-content" tabindex="-1">');
-  markup = markup.replace('<h2>Transaction submitted</h2>','<h2>Received—awaiting Ireland’s review.</h2>');
+  markup = markup.replace(
+    "<h2>Transaction submitted</h2>",
+    "<h2>Received—awaiting Ireland’s review.</h2>",
+  );
   markup = markup.replace(
     'id="restart">Start over',
     'id="restart">Start another transaction',
@@ -37,6 +40,10 @@ for (const [variant, file] of Object.entries(sources)) {
   markup = markup.replace(
     "In the live form this button opens your payment page in a new tab. Payment link to be added.",
     "Payment link to be added. Ireland must confirm the gift, price and payment terms before payment.",
+  );
+  markup = markup.replace(
+    'class="btn small">Go to my files',
+    'class="btn small" id="doneFiles">Go to my files',
   );
   templates[variant] = markup;
   if (!css) css = [...source.matchAll(/<style>([^]*?)<\/style>/g)].at(-1)[1];
@@ -51,26 +58,17 @@ ast.walkRules((rule) => {
       : ".weatherly-intake " + sel,
   );
 });
-const fonts = fs
-  .readFileSync("design-reference/2026-11-weatherly/intake-fonts.css", "utf8")
-  .replace(
-    /url\(https:[^)]*dmsans[^)]*\)/g,
-    () =>
-      `url('/fonts/intake-dm-sans-${[400, 500, 600][(globalThis.fontIndex = (globalThis.fontIndex ?? -1) + 1)]}.ttf')`,
-  )
-  .replace(
-    /url\(https:[^)]*ebgaramond[^)]*\)/g,
-    () =>
-      `url('/fonts/intake-eb-garamond-${[400, 500][(globalThis.ebIndex = (globalThis.ebIndex ?? -1) + 1)]}.ttf')`,
-  );
+const fonts = `@font-face{font-family:Montserrat;src:url('/fonts/process-montserrat-latin.woff2') format('woff2');font-weight:400 600;font-display:swap}
+@font-face{font-family:'Cormorant Garamond';src:url('/fonts/cormorant-garamond-latin.woff2') format('woff2');font-weight:400 600;font-display:swap}
+`;
 const reset =
-  '.weatherly-intake {min-height:100vh;font:15px/1.5 "DM Sans",Arial,sans-serif;}\n.weatherly-intake p{margin-block:1em}.weatherly-intake h3{font-family:var(--body)}\n';
+  ".weatherly-intake{min-height:100vh}\n.weatherly-intake p{margin-block:1em}\n";
 fs.writeFileSync(
   out + "reference-intake.css",
   fonts +
     reset +
     ast.toString() +
-    `\n.weatherly-intake .proto button,.weatherly-intake .proto a,.weatherly-intake .proto select {font:inherit;color:inherit;background:transparent;border:0;padding:0;text-decoration:underline;cursor:pointer}.weatherly-intake .proto select{background:var(--ink);max-width:180px;min-height:0;width:auto}.weatherly-intake .draft-tools {padding:12px 16px;border-bottom:1px solid var(--line);background:var(--card)}.weatherly-intake .draft-tools button{margin:4px 12px 4px 0}.weatherly-intake .save-message {margin:0;padding:10px 16px;background:var(--note)}.weatherly-intake .doclist small{display:block}.weatherly-intake .review dd{white-space:pre-wrap}@media(max-width:760px){.weatherly-intake .shell{grid-template-columns:minmax(0,1fr)}.weatherly-intake .rail{position:static;height:auto;min-width:0}}\n`,
+    `\n.weatherly-intake .person,.weatherly-intake .drop{background:var(--field)}.weatherly-intake .nav button:focus-visible{outline-color:var(--accent)}\n.weatherly-intake .proto button,.weatherly-intake .proto a,.weatherly-intake .proto select {font:inherit;color:inherit;background:transparent;border:0;padding:0;text-decoration:underline;cursor:pointer}.weatherly-intake .proto select{background:var(--ink);max-width:180px;min-height:0;width:auto}.weatherly-intake .draft-tools {padding:12px 16px;border-bottom:1px solid var(--line);background:var(--card)}.weatherly-intake .draft-tools button{margin:4px 12px 4px 0}.weatherly-intake .save-message {margin:0;padding:10px 16px;background:var(--note)}.weatherly-intake .doclist small{display:block}.weatherly-intake .review dd{white-space:pre-wrap}@media(max-width:760px){.weatherly-intake .shell{grid-template-columns:minmax(0,1fr)}.weatherly-intake .rail{position:static;height:auto;min-width:0}}\n`,
 );
 fs.writeFileSync(
   out + "reference-templates.ts",
@@ -83,7 +81,7 @@ fs.writeFileSync(
 let reviewCode =
   "// Generated from inspected presentation-only review functions. No prototype runtime.\n";
 reviewCode +=
-  'export function buildReferenceReview(root: HTMLElement, variant: string, files: Record<string,{name:string}[]>) {\nconst form=root.querySelector("form")!;\nconst val=(name:string):string=>{const el=form.elements.namedItem(name);if(!el)return "";if(el instanceof RadioNodeList)return el.value;const input=el as HTMLInputElement;return input.type==="checkbox"?(input.checked?"on":""):input.value;};\nconst v=(id:string)=>val(id).trim();\nconst esc=(s:unknown)=>String(s).replace(/[&<>\\"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",\\"\\": "&quot;"}[c]||c));\n';
+  'export function buildReferenceReview(root: HTMLElement, variant: string, files: Record<string,{name:string}[]>, homeTeamOhio=false, _offerClosingGifts=false) {\nconst form=root.querySelector("form")!;\nconst val=(name:string):string=>{const el=form.elements.namedItem(name);if(!el)return "";if(el instanceof RadioNodeList)return el.value;const input=el as HTMLInputElement;return input.type==="checkbox"?(input.checked?"on":""):input.value;};\nconst v=(id:string)=>val(id).trim();\nconst esc=(s:unknown)=>String(s).replace(/[&<>\\"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",\\"\\": "&quot;"}[c]||c));\n';
 // Use explicit helper text to keep the generated module strictly typed.
 reviewCode =
   reviewCode.slice(0, reviewCode.indexOf("const esc=")) +
@@ -110,6 +108,12 @@ for (const [variant, file] of Object.entries(sources)) {
       "const add=(k:string,val:string,step:number)",
     )
     .replace("p.dataset.k", "p.dataset.k!");
+  body = body
+    .replaceAll("add('Service',", "if(!homeTeamOhio) add('Service',")
+    .replaceAll(
+      "add('Dotloop access',",
+      "if(!homeTeamOhio) add('Dotloop access',",
+    );
   body = body.replace(
     "root.querySelector<HTMLElement>(\"#\"+'review').innerHTML",
     "root.querySelector<HTMLElement>('#review')!.innerHTML",

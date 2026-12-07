@@ -29,6 +29,7 @@ export type ChecklistTaskRecord = Task & {
   details?: {
     scheduled?: boolean;
     appointmentAt?: string | null;
+    appointmentText?: string;
     appointmentPlace?: string;
     note?: string;
     showNoteToAgent?: boolean;

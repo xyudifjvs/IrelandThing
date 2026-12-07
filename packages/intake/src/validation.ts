@@ -1,7 +1,11 @@
 import type { Business } from "@weatherly/platform/handoff-contracts";
 import { z } from "zod";
 import { HttpError } from "@weatherly/platform";
-import { referenceIntake, referenceDocumentIds, assertReferenceComplete } from "./reference";
+import {
+  referenceIntake,
+  referenceDocumentIds,
+  assertReferenceComplete,
+} from "./reference";
 
 const optionalEmail = z.union([z.email(), z.literal("")]).optional();
 const contact = z
@@ -191,10 +195,25 @@ export const intakePayload = z
         v.gift.deliveryAddress)
     )
       err(["gift"], "Remove gift details when no gift is requested");
+  })
+  .transform((value) => {
+    if (value.referenceIntake?.version !== 2) return value;
+    value.directContact = "copy_agent";
+    value.gift = { requested: false };
+    const fields = value.referenceIntake.fields;
+    fields.directContact = "copy_agent";
+    if (fields.hasFee === "no") fields.fee = "";
+    for (const key of ["gift", "tier", "giftOpt", "giftAgree"])
+      delete fields[key];
+    return value;
   });
 export type IntakePayload = z.infer<typeof intakePayload>;
 /** Drafts remain partial. New reference submissions answer their active questions. */
-export function assertSubmissionReady(data: IntakePayload, business: Business = "weatherly", offerClosingGifts = true) {
+export function assertSubmissionReady(
+  data: IntakePayload,
+  business: Business = "weatherly",
+  offerClosingGifts = true,
+) {
   if (data.packageCode === "full_listing")
     throw new HttpError(
       409,
@@ -206,7 +225,8 @@ export function assertSubmissionReady(data: IntakePayload, business: Business = 
     ? Boolean(reference.uploads.contractDocs?.length)
     : data.contractSource === "upload" && Boolean(data.documentIds.length);
   if (hasContract) {
-    if (reference) assertReferenceComplete(reference, business, offerClosingGifts);
+    if (reference)
+      assertReferenceComplete(reference, business, offerClosingGifts);
     return;
   }
   if (data.packageCode === "essentials" && business === "weatherly")
@@ -231,11 +251,16 @@ export function assertSubmissionReady(data: IntakePayload, business: Business = 
         Boolean(reference.fields.a_num.trim()) &&
         typeof reference.fields.a_street === "string" &&
         Boolean(reference.fields.a_street.trim())));
-  if (!statedLocation && !identifiedLoop && !reference?.variant.endsWith("-compliance"))
+  if (
+    !statedLocation &&
+    !identifiedLoop &&
+    !reference?.variant.endsWith("-compliance")
+  )
     throw new HttpError(
       422,
       "CONTRACT_REQUIRED",
       "Upload the executed contract or identify the transaction loop where Ireland can find it by transaction name or property address.",
     );
-  if (reference) assertReferenceComplete(reference, business, offerClosingGifts);
+  if (reference)
+    assertReferenceComplete(reference, business, offerClosingGifts);
 }

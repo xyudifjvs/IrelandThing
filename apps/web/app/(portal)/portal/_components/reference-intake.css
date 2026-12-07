@@ -1,52 +1,19 @@
-@font-face {
-  font-family: 'DM Sans';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('/fonts/intake-dm-sans-400.ttf') format('truetype');
-}
-@font-face {
-  font-family: 'DM Sans';
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url('/fonts/intake-dm-sans-500.ttf') format('truetype');
-}
-@font-face {
-  font-family: 'DM Sans';
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url('/fonts/intake-dm-sans-600.ttf') format('truetype');
-}
-@font-face {
-  font-family: 'EB Garamond';
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url('/fonts/intake-eb-garamond-400.ttf') format('truetype');
-}
-@font-face {
-  font-family: 'EB Garamond';
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url('/fonts/intake-eb-garamond-500.ttf') format('truetype');
-}
-.weatherly-intake {min-height:100vh;font:15px/1.5 "DM Sans",Arial,sans-serif;}
-.weatherly-intake p{margin-block:1em}.weatherly-intake h3{font-family:var(--body)}
+@font-face{font-family:Montserrat;src:url('/fonts/process-montserrat-latin.woff2') format('woff2');font-weight:400 600;font-display:swap}
+@font-face{font-family:'Cormorant Garamond';src:url('/fonts/cormorant-garamond-latin.woff2') format('woff2');font-weight:400 600;font-display:swap}
+.weatherly-intake{min-height:100vh}
+.weatherly-intake p{margin-block:1em}
 
 /* Layout: fixed left step rail + single form column of cards; rail collapses to a scrolling step strip on phones.
    Single light look by choice — this mirrors the Weatherly brand mockup. */
 .weatherly-intake{
   color-scheme: light;
-  --bg:#F3EDE3; --rail:#E9DFCE; --card:#FAF6EF; --field:#FFFDF9;
-  --line:#E2D6C3; --line-strong:#CDBDA5;
-  --ink:#2A231C; --muted:#6E6253; --faint:#9A8C79;
-  --accent:#8A6641; --accent-dark:#6F5132; --accent-soft:#EFE4D3; --on-accent:#FFFFFF;
-  --note:#F7EFE2; --warn:#8A4B24;
-  --display:"EB Garamond", "Cormorant Garamond", Georgia, "Times New Roman", serif;
-  --body:"DM Sans", "Helvetica Neue", Arial, sans-serif;
+  --bg:#F5F3EE; --rail:#1E1C1A; --card:#FFFFFF; --field:#FFFFFF;
+  --line:#E6DFD4; --line-strong:#D9CFC0;
+  --ink:#1E1C1A; --muted:#5E564E; --faint:#8F877E;
+  --accent:#1E1C1A; --accent-dark:#3A3733; --accent-soft:#EDE8E0; --on-accent:#FFFFFF;
+  --note:#FAF6F0; --warn:#9A4A2A;
+  --display:"Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --body:"Montserrat", "Helvetica Neue", Arial, sans-serif;
   --r:12px;
 }
 .weatherly-intake *{box-sizing:border-box}
@@ -196,5 +163,50 @@
   .weatherly-intake .review dt{grid-column:1/-1;margin-bottom:-8px;font-size:12.5px}
 }
 @media (prefers-reduced-motion:no-preference){ .weatherly-intake .step{animation:in .25s ease} @keyframes in{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:none}} }
+/* ---- Weatherly branding ---- */
+.weatherly-intake .rail{background:#1E1C1A;padding:28px 14px}
+.weatherly-intake .logo-tile{background:#FAF6F0;padding:22px 20px;border-radius:2px;display:flex;justify-content:center}
+.weatherly-intake .logo-tile img{width:200px;height:auto;display:block}
+.weatherly-intake .nav{margin-top:36px}
+.weatherly-intake .nav button{box-sizing:border-box;padding:11px 14px;border-radius:8px;color:#F5F3EE;font-size:15px}
+.weatherly-intake .nav .dot{border-color:#6E6862;color:#CFC8BF;width:26px;height:26px;font-size:12px}
+.weatherly-intake .nav .todo{color:#F5F3EE}
+.weatherly-intake .nav .active{background:#F5F3EE;color:#1E1C1A;font-weight:600}
+.weatherly-intake .nav .active .dot{background:#1E1C1A;border-color:#1E1C1A;color:#fff}
+.weatherly-intake .nav .done .dot{background:#E8DFD2;border-color:#E8DFD2;color:#1E1C1A}
+.weatherly-intake .nav button:focus-visible{outline-color:#E8DFD2}
+.weatherly-intake .eyebrow{text-transform:uppercase;letter-spacing:.12em;font-size:12px}
+.weatherly-intake h1{font-weight:600;margin-bottom:22px}
+.weatherly-intake h2{font-weight:600;font-size:26px;line-height:1.15}
+.weatherly-intake .kicker+h2{margin-top:-12px}
+.weatherly-intake .kicker{font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#8A7E72;font-weight:500;margin:0 0 4px}
+.weatherly-intake .welcome{background:#1E1C1A;border-color:#1E1C1A;color:#E8E0D4;padding:20px 22px}
+.weatherly-intake .welcome .sig{color:#F5EFE6;font-weight:500;font-size:19px}
+.weatherly-intake .welcome .signoff{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:10px}
+.weatherly-intake .welcome .signoff span{font-family:var(--display);font-style:italic;font-size:17px;color:#E8DFD2}
+.weatherly-intake .welcome .signoff img{width:64px;height:auto;display:block}
+.weatherly-intake .seg{background:none;border:0;padding:0;border-radius:0;gap:10px;flex-wrap:wrap}
+.weatherly-intake .seg span{border:1px solid #D9CFC0;background:#fff;color:var(--ink);border-radius:6px;padding:11px 30px;font-size:13px;letter-spacing:.1em;text-transform:uppercase}
+.weatherly-intake .seg input:checked+span{background:#1E1C1A;border-color:#1E1C1A;color:#fff}
+.weatherly-intake .req{color:#9A4A2A}
+.weatherly-intake .chip.key{border-color:var(--line);color:var(--muted);font-weight:400}
+.weatherly-intake .opt:has(input:checked){border-color:#1E1C1A;box-shadow:inset 0 0 0 .5px #1E1C1A;background:#fff}
+.weatherly-intake .btn{border-radius:6px;font-weight:600}
+.weatherly-intake .btn.ghost{border-color:#D9CFC0;background:#fff}
+.weatherly-intake .banner{background:#FAF6F0;color:#7A3E22}
+.weatherly-intake .drop{background:#FDFCFA}
+.weatherly-intake .done-card{padding:56px 48px;align-items:center;gap:14px}
+.weatherly-intake .done-card .wmark{width:120px;height:auto;display:block}
+.weatherly-intake .done-card h2{font-size:40px;margin:0}
+.weatherly-intake .done-card p{max-width:480px;margin:0;font-size:15px;line-height:1.65;color:#3A3530}
+.weatherly-intake .done-card .name{font-family:var(--display);font-style:italic;font-size:18px;color:#7E6C5C;margin-top:8px}
+.weatherly-intake .done-card .btns{display:flex;gap:10px;justify-content:center;margin-top:10px}
+.weatherly-intake .examples{margin-top:-4px}
+.weatherly-intake .examples summary{cursor:pointer;font-size:13.5px;font-weight:500;text-decoration:underline;text-underline-offset:3px;list-style:none;width:max-content;max-width:100%}
+.weatherly-intake .examples summary::-webkit-details-marker{display:none}
+.weatherly-intake .examples summary::after{content:" ▾"}
+.weatherly-intake .examples[open] summary::after{content:" ▴"}
+.weatherly-intake .examples p{margin:10px 0 0;font-size:13.5px;color:var(--muted);line-height:1.7;font-style:italic}
 
+.weatherly-intake .person,.weatherly-intake .drop{background:var(--field)}.weatherly-intake .nav button:focus-visible{outline-color:var(--accent)}
 .weatherly-intake .proto button,.weatherly-intake .proto a,.weatherly-intake .proto select {font:inherit;color:inherit;background:transparent;border:0;padding:0;text-decoration:underline;cursor:pointer}.weatherly-intake .proto select{background:var(--ink);max-width:180px;min-height:0;width:auto}.weatherly-intake .draft-tools {padding:12px 16px;border-bottom:1px solid var(--line);background:var(--card)}.weatherly-intake .draft-tools button{margin:4px 12px 4px 0}.weatherly-intake .save-message {margin:0;padding:10px 16px;background:var(--note)}.weatherly-intake .doclist small{display:block}.weatherly-intake .review dd{white-space:pre-wrap}@media(max-width:760px){.weatherly-intake .shell{grid-template-columns:minmax(0,1fr)}.weatherly-intake .rail{position:static;height:auto;min-width:0}}

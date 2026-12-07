@@ -120,6 +120,14 @@ export function renderStep(
         `<li><button type="button" class="${i === step ? "active" : i < step || step === 6 ? "done" : "todo"}" data-go="${i}"${i === step ? ' aria-current="step"' : ""}><span class="dot"><span>${i + 1}</span></span>${escapeHtml(el.dataset.label)}</button></li>`,
     )
     .join("");
+  const nav = root.querySelector<HTMLElement>("#nav")!;
+  const active = nav.querySelector<HTMLElement>(".active");
+  if (active && nav.scrollWidth > nav.clientWidth) {
+    const item = active.getBoundingClientRect(),
+      rail = nav.getBoundingClientRect();
+    nav.scrollLeft +=
+      item.left - rail.left - (nav.clientWidth - item.width) / 2;
+  }
   if (step === 5) {
     const files = Object.fromEntries(
       ["contractDocs", "hoaFiles", "utilFiles", "policyFiles"].map((key) => [

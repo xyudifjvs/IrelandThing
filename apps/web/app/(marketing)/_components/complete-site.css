@@ -77,7 +77,7 @@
   box-sizing: border-box;
 }
 
-.weatherly-complete-site .weatherly-coming-soon { background:#fff; border:1px solid #E6DCCD; padding:36px; }
+.weatherly-complete-site .weatherly-coming-soon { background:#F8F6F1; border:1px solid #E4DCCF; padding:36px; }
 .weatherly-complete-site .weatherly-coming-soon .coming-label { margin:0 0 10px; text-align:center; font-size:12px; letter-spacing:.22em; color:#7A6247; }
 .weatherly-complete-site .weatherly-coming-soon h2 { margin:0 0 28px; text-align:center; font-family:'Cormorant Garamond',Georgia,serif; font-size:34px; font-weight:500; line-height:1.15; }
 .weatherly-complete-site .coming-columns { display:grid; grid-template-columns:1fr 1fr; }

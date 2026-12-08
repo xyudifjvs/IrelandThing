@@ -5,7 +5,7 @@ export const publicPages = {
   "/": {
     title: "Real estate transaction coordination",
     description:
-      "Transaction coordination exclusively for Howard Hanna agents. Work with Ireland at Weatherly Transaction Co. on contracts, compliance, documents and deadlines.",
+      "A higher standard of transaction coordination for Ohio real estate agents.",
   },
   "/services": {
     title: "Services and pricing",

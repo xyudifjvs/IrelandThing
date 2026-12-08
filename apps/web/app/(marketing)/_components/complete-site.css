@@ -101,3 +101,19 @@
     grid-template-columns: 1fr;
   }
 }
+
+.weatherly-complete-site .weatherly-faq-q {
+  font-family: var(--weatherly-faq-q), Georgia, serif;
+  font-size: 0.84em;
+  font-weight: 400;
+  color: #3A3531;
+}
+
+.weatherly-complete-site .weatherly-faq-group-label {
+  margin: 0 0 18px;
+  font-family: 'Montserrat', sans-serif;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.24em;
+  color: #7E6C5C;
+}

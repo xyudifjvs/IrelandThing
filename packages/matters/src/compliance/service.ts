@@ -246,6 +246,20 @@ export async function updateCompliance(
           (item) => item.id !== op.rowId,
         );
         delete current.rows[op.rowId];
+        await tx.privateTodo.updateMany({
+          where: {
+            matterId,
+            linkKind: "compliance",
+            linkId: op.rowId,
+            linkSide: input.side,
+          },
+          data: {
+            linkKind: null,
+            linkId: null,
+            linkSide: null,
+            revision: { increment: 1 },
+          },
+        });
       } else {
         const allowed = row.review
           ? ["not_started", "waiting_agent", "submitted", "not_needed"]

@@ -178,6 +178,15 @@ export async function updateVersionedChecklistTask(
         "A date rule uses this step. Update the linked date first.",
       );
     await tx.task.delete({ where: { id } });
+    await tx.privateTodo.updateMany({
+      where: { matterId: matter.id, linkKind: "checklist", linkId: id },
+      data: {
+        linkKind: null,
+        linkId: null,
+        linkSide: null,
+        revision: { increment: 1 },
+      },
+    });
     await audit(tx, actor, "task.deleted", "Task", id, matter.id, {
       before: JSON.parse(JSON.stringify(old)),
     });

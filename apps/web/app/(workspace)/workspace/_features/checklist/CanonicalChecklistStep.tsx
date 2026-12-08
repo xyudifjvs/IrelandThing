@@ -1,3 +1,4 @@
+import { TodoMarker, LinkedTodoForm } from "../private-notes/LinkedTodo";
 import { useId, useRef, useState, type ReactNode } from "react";
 import { mutate } from "../../_components/data";
 import type { TransactionAction } from "../../_components/transaction-controls";
@@ -52,6 +53,8 @@ export function CanonicalChecklistStep({
   afterStep?: ReactNode;
   now: Date;
 }) {
+  const [addingTodo, setAddingTodo] = useState(false);
+  const todoLink = { kind: "checklist" as const, id: task.id };
   const [editor, setEditor] = useState<StepEditorKind | null>(null);
   const menu = useRef<HTMLDivElement>(null);
   const menuTrigger = useRef<HTMLButtonElement>(null);
@@ -250,6 +253,7 @@ export function CanonicalChecklistStep({
           <strong className={s.stepTitle} title={task.title}>
             {task.title}
           </strong>
+          <TodoMarker link={todoLink} />
         </td>
         <td className={s.detailsCell}>
           <div className={s.detailsContent}>
@@ -329,6 +333,13 @@ export function CanonicalChecklistStep({
                   if (event.key === "Escape") closeMenu(() => {});
                 }}
               >
+                <button
+                  type="button"
+                  disabled={!mayEdit}
+                  onClick={() => closeMenu(() => setAddingTodo(true))}
+                >
+                  Add to-do
+                </button>
                 <button
                   type="button"
                   disabled={!mayEdit}
@@ -415,6 +426,17 @@ export function CanonicalChecklistStep({
           )}
         </td>
       </tr>
+      {addingTodo && !readOnly && (
+        <tr className={s.auxiliaryRow}>
+          <td colSpan={6}>
+            <LinkedTodoForm
+              link={todoLink}
+              label={task.title}
+              close={() => setAddingTodo(false)}
+            />
+          </td>
+        </tr>
+      )}
       {editor && !readOnly && (
         <tr className={s.auxiliaryRow}>
           <td colSpan={6}>

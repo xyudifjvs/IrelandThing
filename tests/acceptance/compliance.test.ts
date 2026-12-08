@@ -28,6 +28,8 @@ function loadView(path: string): Record<string, React.ComponentType<any>> {
         default: new Proxy({}, { get: (_, key) => String(key) }),
       };
     if (name.endsWith("compliance/model")) return model;
+    if (name.endsWith("/private-notes/LinkedTodo"))
+      return { LinkedTodoTools: () => null };
     if (name === "./ComplianceEmailButton")
       return { ComplianceEmailButton: () => null };
     if (name === "./useCompliance")

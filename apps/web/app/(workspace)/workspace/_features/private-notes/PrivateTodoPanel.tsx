@@ -8,16 +8,10 @@ import { address, mutate, useAllMatters } from "../../_components/data";
 import s from "../../_components/workspace.module.css";
 import styles from "./private-notes.module.css";
 
+import { useFileTodos, type TodoPage } from "./FileTodos";
+import { TodoItem } from "./TodoItem";
+
 const endpoint = "/api/v1/private-notes/todos";
-type Todo = {
-  id: string;
-  matterId: string | null;
-  body: string;
-  completedAt: string | null;
-  revision: number;
-  matter: { propertyAddress: string } | null;
-};
-type TodoPage = { items: Todo[]; total: number; nextCursor: string | null };
 
 export function PrivateTodoPanel({
   matterId,
@@ -32,6 +26,8 @@ export function PrivateTodoPanel({
 }) {
   const [cursor, setCursor] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
+  const fileTodos = useFileTodos();
+  const [dueDate, setDueDate] = useState("");
   const [attachment, setAttachment] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -39,15 +35,19 @@ export function PrivateTodoPanel({
   const activeMatters = matters.data.filter((matter) =>
     ["under_contract", "closing", "listing"].includes(matter.stage ?? ""),
   );
-  const activeMatterIds = new Set(activeMatters.map(({ id }) => id));
   const filters = new URLSearchParams({ limit: overview ? "5" : "50" });
-  if (matterId) filters.set("matterId", matterId);
+  if (matterId) {
+    filters.set("matterId", matterId);
+    filters.set("view", "file");
+  }
   if (cursor) filters.set("cursor", cursor);
-  const query = useLiveData<TodoPage>(
-    `${endpoint}?${filters}`,
+  const ownQuery = useLiveData<TodoPage>(
+    matterId && fileTodos ? null : `${endpoint}?${filters}`,
     undefined,
     true,
   );
+
+  const query = matterId && fileTodos ? fileTodos.query : ownQuery;
 
   async function change(action: () => Promise<unknown>) {
     setBusy(true);
@@ -83,13 +83,18 @@ export function PrivateTodoPanel({
               event.preventDefault();
               if (busy || !draft.trim()) return;
               const submittedText = draft;
+              const submittedDueDate = dueDate;
               void change(async () => {
                 await mutate(endpoint, {
                   body: submittedText,
+                  dueDate: submittedDueDate || null,
                   matterId: matterId || attachment || undefined,
                 });
                 setDraft((current) =>
                   current === submittedText ? "" : current,
+                );
+                setDueDate((current) =>
+                  current === submittedDueDate ? "" : current,
                 );
                 setCursor(null);
               });
@@ -123,9 +128,20 @@ export function PrivateTodoPanel({
                 </select>
               </label>
             )}
-            <button className={s.button} disabled={busy || !draft.trim()}>
-              Add
-            </button>
+            <div className={styles.addActions}>
+              <label className={s.field}>
+                Due date (optional)
+                <input
+                  type="date"
+                  className={s.input}
+                  value={dueDate}
+                  onChange={(e) => setDueDate(e.target.value)}
+                />
+              </label>
+              <button className={s.button} disabled={busy || !draft.trim()}>
+                Add
+              </button>
+            </div>
           </form>
         )}
         {error && (
@@ -144,61 +160,34 @@ export function PrivateTodoPanel({
         )}
         <ul className={styles.todos}>
           {query.data?.items.map((item) => (
-            <li key={item.id} className={styles.todo}>
-              <label className={styles.toggle}>
-                <input
-                  type="checkbox"
-                  checked={Boolean(item.completedAt)}
-                  disabled={busy}
-                  onChange={(event) => {
-                    const completed = event.currentTarget.checked;
-                    void change(() =>
-                      mutate(
-                        `${endpoint}/${item.id}`,
-                        { expectedRevision: item.revision, completed },
-                        "PATCH",
-                      ),
-                    );
-                  }}
-                />
-                <span
-                  className={item.completedAt ? styles.completed : undefined}
-                >
-                  {item.body}
-                </span>
-              </label>
-              {!matterId && (
-                <small className={styles.fileLabel}>
-                  {item.matterId && activeMatterIds.has(item.matterId) ? (
-                    <Link href={`/workspace/transactions/${item.matterId}`}>
-                      {item.matter?.propertyAddress || "Open transaction"}
-                    </Link>
-                  ) : (
-                    item.matter?.propertyAddress ||
-                    (item.matterId ? "Attached transaction" : "General")
-                  )}
-                </small>
-              )}
-              {!overview && (
-                <button
-                  type="button"
-                  className={styles.remove}
-                  disabled={busy}
-                  aria-label={`Delete note: ${item.body.slice(0, 80)}`}
-                  onClick={() =>
-                    void change(() =>
-                      mutate(
-                        `${endpoint}/${item.id}`,
-                        { expectedRevision: item.revision },
-                        "DELETE",
-                      ),
-                    )
-                  }
-                >
-                  ×
-                </button>
-              )}
-            </li>
+            <TodoItem
+              key={item.id}
+              item={item}
+              busy={busy}
+              file={!!matterId}
+              controls={!overview}
+              change={(patch) =>
+                void change(() =>
+                  mutate(
+                    `${endpoint}/${item.id}`,
+                    { expectedRevision: item.revision, ...patch },
+                    "PATCH",
+                  ),
+                )
+              }
+              remove={
+                overview
+                  ? undefined
+                  : () =>
+                      void change(() =>
+                        mutate(
+                          `${endpoint}/${item.id}`,
+                          { expectedRevision: item.revision },
+                          "DELETE",
+                        ),
+                      )
+              }
+            />
           ))}
         </ul>
         {overview && (query.data?.total ?? 0) > 5 && (

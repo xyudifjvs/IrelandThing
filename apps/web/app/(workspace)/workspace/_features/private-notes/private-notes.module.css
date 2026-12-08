@@ -52,3 +52,121 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+
+.addActions {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.addActions label {
+  font-size: 11px;
+  max-width: 150px;
+}
+.addActions input {
+  min-width: 0;
+  width: 100%;
+}
+.itemText {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.caption {
+  display: block;
+  margin-top: 4px;
+  color: var(--weatherly-color-secondary, var(--muted));
+  font-size: 11px;
+  white-space: normal;
+}
+.overdue {
+  color: #9b3b25;
+}
+.soon {
+  color: #8a5b17;
+}
+.itemActions {
+  position: absolute;
+  right: 0;
+  top: 7px;
+  display: flex;
+  gap: 1px;
+}
+.pin,
+.deleteItem {
+  border: 0;
+  background: transparent;
+  color: var(--weatherly-color-secondary, var(--muted));
+  min-width: 26px;
+  min-height: 28px;
+  padding: 4px;
+}
+.pin[aria-pressed="true"] {
+  color: var(--weatherly-color-text);
+}
+.todo:has(.itemActions) {
+  padding-right: 58px;
+}
+.highlight {
+  outline: 2px solid #d8b46e;
+  outline-offset: 3px;
+  scroll-margin-block: 100px;
+  border-radius: 3px;
+}
+.marker {
+  font: inherit;
+  font-size: 10px;
+  background: #f0e4d2;
+  color: #594126;
+  border: 0;
+  border-radius: 5px;
+  padding: 2px 6px;
+  margin: 3px 5px;
+  white-space: nowrap;
+}
+.linkMenu {
+  display: inline-block;
+  position: relative;
+  margin-left: 6px;
+  vertical-align: top;
+}
+.linkMenu summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 0 6px;
+}
+.linkMenu summary::-webkit-details-marker {
+  display: none;
+}
+.linkMenu button {
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  border: 1px solid var(--line);
+  background: var(--weatherly-color-surface, #fff);
+  padding: 5px 8px;
+}
+.linkedForm {
+  white-space: normal;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  background: var(--weatherly-color-surface, #fff);
+  display: grid;
+  gap: 10px;
+  margin-block: 8px;
+}
+.linkedForm textarea {
+  min-width: 0;
+  width: 100%;
+}
+.viewToggle {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+.todoGroup + .todoGroup {
+  margin-top: 24px;
+}

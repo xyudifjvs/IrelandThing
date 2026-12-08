@@ -947,12 +947,18 @@ model PrivateTodo {
   matterId    String?
   body        String
   completedAt DateTime?
+  dueDate     String?
+  pinned      Boolean   @default(false)
+  linkKind    String?
+  linkId      String?
+  linkSide    String?
   revision    Int       @default(1)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
   owner       User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   matter      Matter?   @relation(fields: [matterId], references: [id], onDelete: Cascade)
 
+  @@index([ownerId, completedAt, pinned, dueDate])
   @@index([ownerId, createdAt, id])
   @@index([ownerId, matterId, completedAt])
   @@index([matterId])

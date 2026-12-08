@@ -1,4 +1,5 @@
 "use client";
+import { LinkedTodoTools } from "../private-notes/LinkedTodo";
 import {
   ComplianceEmailButton,
   type OpenReadyEmail,
@@ -457,6 +458,15 @@ export function ComplianceTable({
                         ) : (
                           row.name
                         )}
+                        <LinkedTodoTools
+                          link={{
+                            kind: "compliance",
+                            id: row.id,
+                            side: snapshot.side,
+                          }}
+                          label={`${folder.id} · ${row.name}`}
+                          disabled={!snapshot.editable}
+                        />
                       </td>
                       <td>
                         <button

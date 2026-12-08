@@ -102,6 +102,10 @@ export async function updateChild(
           "REVISION_CONFLICT",
           "Record changed; refresh",
         );
+      if (kind === "task") await tx.privateTodo.updateMany({
+        where: { matterId, linkKind: "checklist", linkId: id },
+        data: { linkKind: null, linkId: null, linkSide: null, revision: { increment: 1 } },
+      });
       await audit(tx, actor, `${kind}.deleted`, kind, id, matterId, {
         before: JSON.parse(JSON.stringify(old)),
       });

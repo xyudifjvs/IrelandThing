@@ -1,4 +1,5 @@
 "use client";
+import { LinkedTodoTools } from "../(workspace)/workspace/_features/private-notes/LinkedTodo";
 import { useState } from "react";
 import {
   mutate,
@@ -60,6 +61,7 @@ export default function ChecklistTask({
         />
         <div className={s.editorText}>
           <strong>{task.title}</strong>
+          <LinkedTodoTools link={{ kind: "checklist", id: task.id }} label={task.title} disabled={busy} />
           <small>
             {task.visibility === "client_only" ? "Client only" : task.visibility === "client"
               ? "Clients & agent"

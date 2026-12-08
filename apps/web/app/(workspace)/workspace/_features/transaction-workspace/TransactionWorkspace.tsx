@@ -21,6 +21,7 @@ import { hasVersionedChecklist } from "../checklist/canonical-checklist-model";
 import { FileChecklist } from "./FileChecklist";
 import { FileCompliance } from "../compliance/FileCompliance";
 import { FileHeader } from "./FileHeader";
+import { FileTodosProvider } from "../private-notes/FileTodos";
 import { FileSidebar } from "./FileSidebar";
 import {
   fileTabs,
@@ -359,5 +360,9 @@ export function TransactionDetail({ id }: { id: string }) {
         </button>
       </p>
     );
-  return <FileWorkspace key={`${actor.id}:${id}`} id={id} actorId={actor.id} />;
+  return (
+    <FileTodosProvider key={`${actor.id}:${id}`} matterId={id}>
+      <FileWorkspace id={id} actorId={actor.id} />
+    </FileTodosProvider>
+  );
 }

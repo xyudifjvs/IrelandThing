@@ -29,7 +29,11 @@ export function TodoItem({
   const ctx = useFileTodos(),
     url = `/workspace/transactions/${encodeURIComponent(item.matterId || "")}?todo=${encodeURIComponent(item.id)}`;
   const dateText = item.dueDate
-    ? "Due " + todoDate(item.dueDate)
+    ? (item.recurringDueAt && Date.parse(item.recurringDueAt) < Date.now()
+        ? "Overdue · "
+        : "") +
+      "Due " +
+      todoDate(item.dueDate)
     : open
       ? "added " +
         todoDate(
@@ -69,7 +73,7 @@ export function TodoItem({
           />
         )}
         <div className={styles.itemText}>
-          {open ? (
+          {open && item.matterId ? (
             <Link href={url}>{item.body}</Link>
           ) : (
             <span
@@ -106,6 +110,14 @@ export function TodoItem({
           )}
         </div>
       </div>
+      {item.recurringId && item.generalTemplateId && !item.completedAt && (
+        <Link
+          className={styles.pin}
+          href={`/workspace/inbox?generalTemplateId=${encodeURIComponent(item.generalTemplateId)}&todoId=${encodeURIComponent(item.id)}`}
+        >
+          Write email
+        </Link>
+      )}
       {controls && (
         <div className={styles.itemActions}>
           <button

@@ -1,4 +1,5 @@
 "use client";
+import { RecurringTodos } from "./RecurringTodos";
 import { useState } from "react";
 import { useLiveData } from "../../../../_components/useLiveData";
 import { mutate } from "../../_components/data";
@@ -13,9 +14,10 @@ import { TodoItem } from "./TodoItem";
 import s from "../../_components/workspace.module.css";
 import styles from "./private-notes.module.css";
 export function NotesViews() {
-  const [view, setView] = useState<"open" | "all">("open"),
+  const [view, setView] = useState<"open" | "all" | "recurring">("open"),
     [busy, setBusy] = useState(""),
     [error, setError] = useState("");
+  const [creatingRecurring, setCreatingRecurring] = useState(false);
   const query = useLiveData<TodoPage>(
     "/api/v1/private-notes/todos?view=open",
     undefined,
@@ -38,8 +40,35 @@ export function NotesViews() {
         >
           All notes
         </button>
+        <button
+          className={view === "recurring" ? s.button : s.buttonSecondary}
+          onClick={() => {
+            setCreatingRecurring(false);
+            setView("recurring");
+          }}
+        >
+          Recurring
+        </button>
+        <button
+          className={s.buttonSecondary}
+          onClick={() => {
+            setCreatingRecurring(true);
+            setView("recurring");
+          }}
+        >
+          + Recurring to-do
+        </button>
       </div>
-      {view === "all" ? (
+      {view === "recurring" ? (
+        <RecurringTodos
+          key={String(creatingRecurring)}
+          creating={creatingRecurring}
+          onClose={() => {
+            setCreatingRecurring(false);
+            void query.refresh();
+          }}
+        />
+      ) : view === "all" ? (
         <div className={s.twoCol}>
           <PrivateScratchpad />
           <PrivateTodoPanel />
@@ -59,9 +88,45 @@ export function NotesViews() {
             {query.data?.total === 0 && (
               <p className={s.muted}>No open to-dos on active files.</p>
             )}
+            {!!query.data?.items.some((t) => t.recurringId) && (
+              <div className={styles.todoGroup}>
+                <h2>Recurring</h2>
+                <ul className={styles.todos}>
+                  {query.data.items
+                    .filter((t) => t.recurringId)
+                    .map((item) => (
+                      <TodoItem
+                        key={item.id}
+                        item={item}
+                        busy={!!busy}
+                        open
+                        controls={false}
+                        change={async (patch) => {
+                          if (busy) return;
+                          setBusy(item.id);
+                          setError("");
+                          try {
+                            await mutate(
+                              `/api/v1/private-notes/todos/${item.id}`,
+                              { expectedRevision: item.revision, ...patch },
+                              "PATCH",
+                            );
+                            await query.refresh();
+                          } catch (e) {
+                            setError((e as Error).message);
+                            await query.refresh();
+                          } finally {
+                            setBusy("");
+                          }
+                        }}
+                      />
+                    ))}
+                </ul>
+              </div>
+            )}
             {todoGroups.map((group) => {
               const items = (query.data?.items || []).filter(
-                (t) => todoGroup(t) === group,
+                (t) => !t.recurringId && todoGroup(t) === group,
               );
               return items.length ? (
                 <div className={styles.todoGroup} key={group}>

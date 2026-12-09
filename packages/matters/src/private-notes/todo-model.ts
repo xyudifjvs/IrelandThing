@@ -10,6 +10,10 @@ export type Todo = {
   completedAt: string | null;
   createdAt: string;
   dueDate: string | null;
+  recurringId?: string | null;
+  occurrenceWeek?: string | null;
+  generalTemplateId?: string | null;
+  recurringDueAt?: string | null;
   pinned: boolean;
   revision: number;
   link: (TodoLink & { label: string }) | null;
@@ -59,9 +63,11 @@ export function todoGroup(
   return days <= (7 - weekday) % 7 ? "Due this week" : "Later";
 }
 export function todoUrgency(
-  item: Pick<Todo, "dueDate" | "matter">,
+  item: Pick<Todo, "dueDate" | "matter" | "recurringDueAt">,
   now = new Date(),
 ) {
+  if (item.recurringDueAt && Date.parse(item.recurringDueAt) < now.valueOf())
+    return "overdue";
   if (!item.dueDate) return "";
   const days = todoDays(
     item.dueDate,

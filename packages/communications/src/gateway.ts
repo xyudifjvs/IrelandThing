@@ -9,7 +9,11 @@ export const GMAIL_SCOPES = [
   "https://www.googleapis.com/auth/gmail.send",
 ];
 export interface GmailProvider {
-  authorizationUrl(state: string, challenge: string): string;
+  authorizationUrl(
+    state: string,
+    challenge: string,
+    includeSendAs?: boolean,
+  ): string;
   exchange(code: string, verifier: string): Promise<Credentials>;
   request<T>(
     tokens: Credentials,
@@ -74,13 +78,18 @@ export function createGmailProvider(
       redirectUri: config.redirectUri,
     });
   return {
-    authorizationUrl(state, challenge) {
+    authorizationUrl(state, challenge, includeSendAs = false) {
       assertConfigured(config);
       return client().generateAuthUrl({
         access_type: "offline",
         prompt: "consent",
         include_granted_scopes: true,
-        scope: GMAIL_SCOPES,
+        scope: includeSendAs
+          ? [
+              ...GMAIL_SCOPES,
+              "https://www.googleapis.com/auth/gmail.settings.basic",
+            ]
+          : GMAIL_SCOPES,
         state,
         code_challenge: challenge,
         code_challenge_method: CodeChallengeMethod.S256,

@@ -72,7 +72,11 @@ export function Inbox() {
                     )}
                   </small>
                 </div>
-                <p>{String(m.subject || "(No subject)")}</p>
+                <p>
+                  {(m.details as Record<string, unknown> | undefined)
+                    ?.general === true && <strong>General · </strong>}
+                  {String(m.subject || "(No subject)")}
+                </p>
                 <small>{String(m.snippet || "Open conversation")}</small>
               </button>
             ))

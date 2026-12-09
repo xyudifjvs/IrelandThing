@@ -16,10 +16,12 @@ import { clientTemplateDefault } from "../../../../../../../packages/communicati
 const templateGroups = [
   ["buyer", "Buyer"],
   ["seller", "Seller"],
+  ["general", "General"],
 ] as const;
 
 export function Templates() {
   const [selectedGroup, setSelectedGroup] = useState("buyer");
+  const [editorGroup, setEditorGroup] = useState<string | null>(null);
   const q = useData<Template[]>("/api/v1/communications/templates");
   const [selected, setSelected] = useState<Template | null>(null);
   const [creating, setCreating] = useState(false),
@@ -35,6 +37,8 @@ export function Templates() {
     recipientRoles: string[];
     recipientGroup: string | null;
   } | null>(null);
+  const general =
+    (editorGroup ?? selected?.side ?? selectedGroup) === "general";
   const policyId = selected?.id || "new";
   const currentAudience = audience?.id === policyId ? audience : selected;
   const hideLines =
@@ -51,7 +55,9 @@ export function Templates() {
     templateRecordsUnchanged: boolean;
   }>("/api/v1/communications/template-group-backup");
   const visible = (q.data || []).filter(
-    (entry) => entry.side === selectedGroup || entry.side === "both",
+    (entry) =>
+      entry.side === selectedGroup ||
+      (selectedGroup !== "general" && entry.side === "both"),
   );
   const sides =
     selected?.side === "both"
@@ -116,6 +122,7 @@ export function Templates() {
         "DELETE",
       );
       setSelected(null);
+      setEditorGroup(null);
       await q.refresh();
       setMessage("Template deleted from the active list.");
     } catch (failure) {
@@ -142,6 +149,7 @@ export function Templates() {
           className={s.buttonSmall}
           onClick={() => {
             setSelected(null);
+            setEditorGroup(null);
             setCreating(true);
             setLinePolicy(null);
             setAudience(null);
@@ -163,6 +171,7 @@ export function Templates() {
               onClick={() => {
                 setSelectedGroup(value);
                 setSelected(null);
+                setEditorGroup(null);
                 setCreating(false);
               }}
             >
@@ -195,6 +204,7 @@ export function Templates() {
                 style={{ padding: "13px 0" }}
                 onClick={() => {
                   setSelected(t);
+                  setEditorGroup(t.side);
                   setCreating(false);
                   setError("");
                   setMessage("");
@@ -227,7 +237,11 @@ export function Templates() {
           ))
         )}
         {!q.loading &&
-          !q.data?.some((t) => t.side === selectedGroup || t.side === "both") &&
+          !q.data?.some(
+            (t) =>
+              t.side === selectedGroup ||
+              (selectedGroup !== "general" && t.side === "both"),
+          ) &&
           !creating && (
             <p className={s.tiny}>
               No templates in this group yet. Ireland’s workbook will supply the
@@ -256,7 +270,17 @@ export function Templates() {
                     : null,
                 name: String(f.get("name")),
                 side,
-                phase: String(f.get("phase")),
+                phase: side === "general" ? "general" : String(f.get("phase")),
+                sendFromBusiness:
+                  side === "general"
+                    ? String(f.get("sendFromBusiness") || "weatherly")
+                    : null,
+                defaultTo:
+                  side === "general"
+                    ? String(f.get("defaultTo") || "")
+                        .split(/[;,\s]+/)
+                        .filter(Boolean)
+                    : [],
                 subject: String(f.get("subject")),
                 body: String(f.get("body")),
                 bodyFormat: "html",
@@ -284,6 +308,8 @@ export function Templates() {
                   selected ? "PATCH" : "POST",
                 );
                 setSelected(saved);
+                if (saved.side === "general") setSelectedGroup("general");
+                setEditorGroup(saved.side);
                 setCreating(false);
                 await q.refresh();
                 setMessage(
@@ -311,6 +337,7 @@ export function Templates() {
                 <select
                   className={s.select}
                   name="side"
+                  onChange={(e) => setEditorGroup(e.target.value)}
                   defaultValue={
                     selected?.side === "seller"
                       ? "seller"
@@ -326,16 +353,18 @@ export function Templates() {
                   ))}
                 </select>
               </label>
-              <label className={s.field}>
-                Transaction phase
-                <input
-                  className={s.input}
-                  name="phase"
-                  required
-                  defaultValue={selected?.phase || "under_contract"}
-                  placeholder="e.g. closing"
-                />
-              </label>
+              {!general && (
+                <label className={s.field}>
+                  Transaction phase
+                  <input
+                    className={s.input}
+                    name="phase"
+                    required
+                    defaultValue={selected?.phase || "under_contract"}
+                    placeholder="e.g. closing"
+                  />
+                </label>
+              )}
               <label className={s.field}>
                 Subject
                 <input
@@ -345,75 +374,115 @@ export function Templates() {
                   defaultValue={selected?.subject}
                 />
               </label>
-              <label className={s.field}>
-                Recipient group
-                <input
-                  className={s.input}
-                  name="recipientGroup"
-                  defaultValue={selected?.recipientGroup || ""}
-                  onChange={(event) =>
-                    setAudience({
-                      id: policyId,
-                      recipientGroup: event.target.value,
-                      recipientRoles: currentAudience?.recipientRoles ?? [],
-                    })
-                  }
-                  placeholder="To buyer"
-                  maxLength={100}
-                />
-              </label>
-              <label className={s.field}>
-                Default recipient roles
-                <input
-                  className={s.input}
-                  name="recipientRoles"
-                  defaultValue={selected?.recipientRoles?.join(", ") || ""}
-                  onChange={(event) =>
-                    setAudience({
-                      id: policyId,
-                      recipientRoles: event.target.value
-                        .split(",")
-                        .map((value) => value.trim())
-                        .filter(Boolean),
-                      recipientGroup: currentAudience?.recipientGroup ?? null,
-                    })
-                  }
-                  placeholder="Client, lender"
-                />
-              </label>
-              <label className={s.field}>
-                Link to checklist step
-                <select
-                  className={s.select}
-                  name="linkedStepKey"
-                  defaultValue={selected?.linkedStepKey || ""}
-                >
-                  <option value="">No linked step</option>
-                  {steps.map(([key, title]) => (
-                    <option value={key} key={key}>
-                      {title}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              {!general && (
+                <>
+                  <label className={s.field}>
+                    Recipient group
+                    <input
+                      className={s.input}
+                      name="recipientGroup"
+                      defaultValue={selected?.recipientGroup || ""}
+                      onChange={(event) =>
+                        setAudience({
+                          id: policyId,
+                          recipientGroup: event.target.value,
+                          recipientRoles: currentAudience?.recipientRoles ?? [],
+                        })
+                      }
+                      placeholder="To buyer"
+                      maxLength={100}
+                    />
+                  </label>
+                  <label className={s.field}>
+                    Default recipient roles
+                    <input
+                      className={s.input}
+                      name="recipientRoles"
+                      defaultValue={selected?.recipientRoles?.join(", ") || ""}
+                      onChange={(event) =>
+                        setAudience({
+                          id: policyId,
+                          recipientRoles: event.target.value
+                            .split(",")
+                            .map((value) => value.trim())
+                            .filter(Boolean),
+                          recipientGroup:
+                            currentAudience?.recipientGroup ?? null,
+                        })
+                      }
+                      placeholder="Client, lender"
+                    />
+                  </label>
+                  <label className={s.field}>
+                    Link to checklist step
+                    <select
+                      className={s.select}
+                      name="linkedStepKey"
+                      defaultValue={selected?.linkedStepKey || ""}
+                    >
+                      <option value="">No linked step</option>
+                      {steps.map(([key, title]) => (
+                        <option value={key} key={key}>
+                          {title}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </>
+              )}
+              {general && (
+                <>
+                  <label className={s.field}>
+                    Send from
+                    <select
+                      className={s.select}
+                      name="sendFromBusiness"
+                      defaultValue={selected?.sendFromBusiness ?? "weatherly"}
+                    >
+                      <option value="hto">
+                        Home Team Ohio (office@hometeamohio.com)
+                      </option>
+                      <option value="weatherly">
+                        Weatherly TC (ireland@weatherlytc.com)
+                      </option>
+                    </select>
+                  </label>
+                  <label className={s.field}>
+                    Default To (optional)
+                    <input
+                      className={s.input}
+                      name="defaultTo"
+                      defaultValue={selected?.defaultTo?.join(", ") || ""}
+                      placeholder="Email addresses, separated by commas"
+                    />
+                  </label>
+                </>
+              )}
             </div>
-            <label className={s.todo}>
-              <input
-                type="checkbox"
-                name="hideNotNeededLines"
-                checked={hideLines}
-                onChange={(event) =>
-                  setLinePolicy({ id: policyId, value: event.target.checked })
-                }
-              />
-              Hide not-needed lines
-            </label>
-            <p className={s.fieldHint}>
-              Hide an entire email line when it contains a checklist date marked
-              Not needed or blank MLS closing instructions. On by default for
-              buyer/client and seller/client templates; off for agent, title and
-              lender templates.
-            </p>
+            {!general && (
+              <>
+                <label className={s.todo}>
+                  <input
+                    type="checkbox"
+                    name="hideNotNeededLines"
+                    checked={hideLines}
+                    onChange={(event) =>
+                      setLinePolicy({
+                        id: policyId,
+                        value: event.target.checked,
+                      })
+                    }
+                  />
+                  Hide not-needed lines
+                </label>
+                <p className={s.fieldHint}>
+                  Hide an entire email line when it contains a checklist date
+                  marked Not needed or blank MLS closing instructions. On by
+                  default for buyer/client and seller/client templates; off for
+                  agent, title and lender templates.
+                </p>
+              </>
+            )}
             <label className={s.todo}>
               <input
                 type="checkbox"
@@ -425,6 +494,7 @@ export function Templates() {
             <div className={s.field} style={{ marginTop: 18 }}>
               <span>Email body</span>
               <RichEmailEditor
+                general={general}
                 name="body"
                 label="Email body"
                 defaultValue={selected?.body}
@@ -433,7 +503,14 @@ export function Templates() {
               />
               <input type="hidden" name="bodyFormat" value="html" />
             </div>
-            <AvailableFieldCodes />
+            {general ? (
+              <p className={s.fieldHint}>
+                Week of: <code>{"{{week_of}}"}</code> · Monday of the current
+                week.
+              </p>
+            ) : (
+              <AvailableFieldCodes />
+            )}
             {error && (
               <p className={s.error} role="alert">
                 {error}
@@ -454,6 +531,7 @@ export function Templates() {
                 className={s.buttonSecondary}
                 onClick={() => {
                   setSelected(null);
+                  setEditorGroup(null);
                   setCreating(false);
                 }}
               >
@@ -472,8 +550,12 @@ export function Templates() {
             </div>
           </form>
         ) : null}
-        <BuiltinMergeFields />
-        <CustomMergeFields />
+        {selectedGroup !== "general" && (
+          <>
+            <BuiltinMergeFields />
+            <CustomMergeFields />
+          </>
+        )}
       </div>
     </section>
   );

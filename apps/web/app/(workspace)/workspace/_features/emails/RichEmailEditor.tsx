@@ -127,6 +127,7 @@ export function RichEmailEditor({
   onChange,
   disabled = false,
   signature = false,
+  general = false,
 }: {
   value?: string;
   defaultValue?: string;
@@ -136,6 +137,7 @@ export function RichEmailEditor({
   onChange?: (html: string) => void;
   disabled?: boolean;
   signature?: boolean;
+  general?: boolean;
 }) {
   const initial = useRef(editorEmailHtml(value ?? defaultValue, format));
   const [savedHtml, setSavedHtml] = useState(initial.current);
@@ -148,19 +150,20 @@ export function RichEmailEditor({
   latest.current = onChange;
   const lastEmitted = useRef<string | undefined>(undefined);
   const fields = useData<{ definitions: { key: string; label: string }[] }>(
-    signature ? null : "/api/v1/communications/field-configuration",
+    signature || general ? null : "/api/v1/communications/field-configuration",
   );
   const custom = useData<{ key: string; label: string }[]>(
-    signature ? null : "/api/v1/communications/custom-merge-fields",
+    signature || general ? null : "/api/v1/communications/custom-merge-fields",
   );
-  const choices = [
-    ...new Map(
-      [...(fields.data?.definitions ?? []), ...(custom.data ?? [])].map((f) => [
-        f.key,
-        f,
-      ]),
-    ).values(),
-  ];
+  const choices = general
+    ? [{ key: "week_of", label: "Week of" }]
+    : [
+        ...new Map(
+          [...(fields.data?.definitions ?? []), ...(custom.data ?? [])].map(
+            (f) => [f.key, f],
+          ),
+        ).values(),
+      ];
   const editor = useEditor({
     immediatelyRender: false,
     shouldRerenderOnTransaction: true,

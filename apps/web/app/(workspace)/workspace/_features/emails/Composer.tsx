@@ -1,4 +1,5 @@
 "use client";
+import { GeneralComposer } from "./GeneralComposer";
 import type { ComplianceEmailContext } from "../../../../../../../packages/matters/src/compliance/model";
 import { RichEmailEditor, RichEmailPreview } from "./RichEmailEditor";
 import { editorEmailHtml } from "../../../../../../../packages/communications/src/email-body";
@@ -48,6 +49,17 @@ export function Composer({
   initialReply?: FileEmailMessage;
   onWorkChanged?: () => Promise<void>;
 } = {}) {
+  const [generalLink, setGeneralLink] = useState<{
+    templateId?: string;
+    todoId?: string;
+  }>({});
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search);
+    setGeneralLink({
+      templateId: p.get("generalTemplateId") || undefined,
+      todoId: p.get("todoId") || undefined,
+    });
+  }, []);
   const users =
     useData<{ id: string; name: string; email: string; role: string }[]>(
       "/api/v1/users",
@@ -649,6 +661,7 @@ export function Composer({
           <div className={s.formGrid}>
             {!fixedMatterId && (
               <MatterPicker
+                emptyLabel="No transaction"
                 value={matter}
                 onChange={(value) => {
                   setMatter(value);
@@ -671,6 +684,13 @@ export function Composer({
               />
             )}
           </div>
+          {!matter && !fixedMatterId && (
+            <GeneralComposer
+              key={`${generalLink.templateId || ""}:${generalLink.todoId || ""}`}
+              initialTemplateId={generalLink.templateId}
+              todoId={generalLink.todoId}
+            />
+          )}
           {!fixedMatterId &&
             !!drafts.data?.some((entry) => entry.status === "draft") && (
               <details style={{ marginTop: 16 }}>
@@ -692,290 +712,306 @@ export function Composer({
               </details>
             )}
           {matter && (
-            <ComposerTemplateFields
-              matter={matter}
-              side={detail.data?.side}
-              packageCode={detail.data?.packageCode}
-              template={template}
-              chooseTemplate={chooseTemplate}
-              recipientName={recipientName}
-              setRecipientName={setRecipientName}
-              customValues={customValues}
-              setCustomValues={(values) => {
-                setCustomValues(values);
-                setConfirmed(false);
-              }}
-              disabled={
-                !!draft &&
-                (!draft.details?.templateId ||
-                  dirty ||
-                  draft.status !== "draft")
-              }
-              rebind={!!draft}
-              customFieldsEditable={sameSavedTemplate}
-              replaceSavedWording={replaceSavedWording}
-              fill={() => void fillTemplate()}
-            />
-          )}
-          {detail.data && (
-            <p className={s.notice}>
-              Client contact:{" "}
-              {throughAgent
-                ? "Only through the agent. Direct client sending is restricted."
-                : "Copy the agent on direct client communication."}
-            </p>
-          )}
-          <div style={{ display: "grid", gap: 0 }} key={`recipients:${matter}`}>
-            <RecipientField
-              people={[
-                ...(servingAgent ? [{ ...servingAgent, role: "agent" }] : []),
-                ...suggestions,
-              ]}
-              title="To"
-              value={to}
-              change={(value, entered) =>
-                changeRecipients("to", value, entered)
-              }
-              addToDeal={editablePeople ? setNewPersonEmail : undefined}
-              existingEmails={existingEmails}
-              searchDirectory={editablePeople}
-            />
-            <RecipientField
-              people={[
-                ...(servingAgent ? [{ ...servingAgent, role: "agent" }] : []),
-                ...suggestions,
-              ]}
-              title="Cc"
-              value={cc}
-              change={(value, entered) =>
-                changeRecipients("cc", value, entered)
-              }
-              addToDeal={editablePeople ? setNewPersonEmail : undefined}
-              existingEmails={existingEmails}
-            />
-          </div>
-          {newPersonEmail && editablePeople && (
-            <AddEmailRecipientToDeal
-              key={matter + ":" + newPersonEmail}
-              matterId={matter}
-              email={newPersonEmail}
-              people={canonicalPeople}
-              close={() => setNewPersonEmail("")}
-              saved={() => {
-                setNewPersonEmail("");
-                setConfirmed(false);
-                void detail.refresh();
-              }}
-            />
-          )}
-          {editablePeople && (
-            <EmailAttachmentUpload
-              key={`attachments:${matter}`}
-              matterId={matter}
-              refresh={detail.refresh}
-              attach={(id) => {
-                if (currentMatter.current !== matter) return;
-                setAttachments((previous) => [...new Set([...previous, id])]);
-                setDirty(true);
-                setConfirmed(false);
-              }}
-            />
-          )}
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              void save(true);
-            }}
-          >
-            <label className={s.field} style={{ marginTop: 18 }}>
-              Subject
-              <input
-                className={s.input}
-                value={subject}
-                onChange={(e) => edit(setSubject, e.target.value)}
-              />
-            </label>
-            <div className={s.field} style={{ marginTop: 18 }}>
-              <span>Message</span>
-              <RichEmailEditor
-                label="Message"
-                value={body}
-                format="html"
-                disabled={busy || (!!draft && draft.status !== "draft")}
-                onChange={(html) => edit(setBody, html)}
-              />
-            </div>
-            {detail.data?.documents?.length ? (
-              <fieldset
-                style={{
-                  border: "1px solid #e3d6c1",
-                  padding: 15,
-                  marginTop: 18,
+            <>
+              {matter && (
+                <ComposerTemplateFields
+                  matter={matter}
+                  side={detail.data?.side}
+                  packageCode={detail.data?.packageCode}
+                  template={template}
+                  chooseTemplate={chooseTemplate}
+                  recipientName={recipientName}
+                  setRecipientName={setRecipientName}
+                  customValues={customValues}
+                  setCustomValues={(values) => {
+                    setCustomValues(values);
+                    setConfirmed(false);
+                  }}
+                  disabled={
+                    !!draft &&
+                    (!draft.details?.templateId ||
+                      dirty ||
+                      draft.status !== "draft")
+                  }
+                  rebind={!!draft}
+                  customFieldsEditable={sameSavedTemplate}
+                  replaceSavedWording={replaceSavedWording}
+                  fill={() => void fillTemplate()}
+                />
+              )}
+              {detail.data && (
+                <p className={s.notice}>
+                  Client contact:{" "}
+                  {throughAgent
+                    ? "Only through the agent. Direct client sending is restricted."
+                    : "Copy the agent on direct client communication."}
+                </p>
+              )}
+              <div
+                style={{ display: "grid", gap: 0 }}
+                key={`recipients:${matter}`}
+              >
+                <RecipientField
+                  people={[
+                    ...(servingAgent
+                      ? [{ ...servingAgent, role: "agent" }]
+                      : []),
+                    ...suggestions,
+                  ]}
+                  title="To"
+                  value={to}
+                  change={(value, entered) =>
+                    changeRecipients("to", value, entered)
+                  }
+                  addToDeal={editablePeople ? setNewPersonEmail : undefined}
+                  existingEmails={existingEmails}
+                  searchDirectory={editablePeople}
+                />
+                <RecipientField
+                  people={[
+                    ...(servingAgent
+                      ? [{ ...servingAgent, role: "agent" }]
+                      : []),
+                    ...suggestions,
+                  ]}
+                  title="Cc"
+                  value={cc}
+                  change={(value, entered) =>
+                    changeRecipients("cc", value, entered)
+                  }
+                  addToDeal={editablePeople ? setNewPersonEmail : undefined}
+                  existingEmails={existingEmails}
+                />
+              </div>
+              {newPersonEmail && editablePeople && (
+                <AddEmailRecipientToDeal
+                  key={matter + ":" + newPersonEmail}
+                  matterId={matter}
+                  email={newPersonEmail}
+                  people={canonicalPeople}
+                  close={() => setNewPersonEmail("")}
+                  saved={() => {
+                    setNewPersonEmail("");
+                    setConfirmed(false);
+                    void detail.refresh();
+                  }}
+                />
+              )}
+              {editablePeople && (
+                <EmailAttachmentUpload
+                  key={`attachments:${matter}`}
+                  matterId={matter}
+                  refresh={detail.refresh}
+                  attach={(id) => {
+                    if (currentMatter.current !== matter) return;
+                    setAttachments((previous) => [
+                      ...new Set([...previous, id]),
+                    ]);
+                    setDirty(true);
+                    setConfirmed(false);
+                  }}
+                />
+              )}
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void save(true);
                 }}
               >
-                <legend className={s.fieldHint}>
-                  Attachments from this file
-                </legend>
-                {detail.data.documents.map((d) => (
-                  <label className={s.todo} key={d.id}>
-                    <input
-                      type="checkbox"
-                      checked={attachments.includes(d.id)}
-                      onChange={(e) => {
-                        setAttachments((v) =>
-                          e.target.checked
-                            ? [...v, d.id]
-                            : v.filter((x) => x !== d.id),
-                        );
-                        setDirty(true);
-                        setConfirmed(false);
-                      }}
-                    />
-                    {d.name || d.filename}
-                  </label>
-                ))}
-              </fieldset>
-            ) : null}
-            {error && (
-              <p className={s.error} role="alert">
-                {error}
-              </p>
-            )}
-            {message && (
-              <p className={s.notice} role="status">
-                {message}
-              </p>
-            )}
-            <AvailableFieldCodes />
-            <section
-              aria-label="Filled email preview"
-              style={{
-                marginTop: 18,
-                border: "1px solid var(--line)",
-                padding: 15,
-              }}
-            >
-              <h3>Filled preview</h3>
-              {previewError ? (
-                <p className={s.error} role="alert">
-                  {previewError}
-                </p>
-              ) : preview?.key === previewKey ? (
-                <>
-                  <strong>{preview.subject || "No subject yet"}</strong>
-                  {preview.body ? (
-                    <RichEmailPreview
-                      html={preview.previewBody ?? preview.body}
-                    />
-                  ) : (
-                    <p>No message yet</p>
-                  )}
-                  {!!preview.missingFields.length && (
-                    <p className={s.error}>
-                      Fill or remove:{" "}
-                      {preview.missingFields
-                        .map((key) => `{{${key}}}`)
-                        .join(", ")}
+                <label className={s.field} style={{ marginTop: 18 }}>
+                  Subject
+                  <input
+                    className={s.input}
+                    value={subject}
+                    onChange={(e) => edit(setSubject, e.target.value)}
+                  />
+                </label>
+                <div className={s.field} style={{ marginTop: 18 }}>
+                  <span>Message</span>
+                  <RichEmailEditor
+                    label="Message"
+                    value={body}
+                    format="html"
+                    disabled={busy || (!!draft && draft.status !== "draft")}
+                    onChange={(html) => edit(setBody, html)}
+                  />
+                </div>
+                {detail.data?.documents?.length ? (
+                  <fieldset
+                    style={{
+                      border: "1px solid #e3d6c1",
+                      padding: 15,
+                      marginTop: 18,
+                    }}
+                  >
+                    <legend className={s.fieldHint}>
+                      Attachments from this file
+                    </legend>
+                    {detail.data.documents.map((d) => (
+                      <label className={s.todo} key={d.id}>
+                        <input
+                          type="checkbox"
+                          checked={attachments.includes(d.id)}
+                          onChange={(e) => {
+                            setAttachments((v) =>
+                              e.target.checked
+                                ? [...v, d.id]
+                                : v.filter((x) => x !== d.id),
+                            );
+                            setDirty(true);
+                            setConfirmed(false);
+                          }}
+                        />
+                        {d.name || d.filename}
+                      </label>
+                    ))}
+                  </fieldset>
+                ) : null}
+                {error && (
+                  <p className={s.error} role="alert">
+                    {error}
+                  </p>
+                )}
+                {message && (
+                  <p className={s.notice} role="status">
+                    {message}
+                  </p>
+                )}
+                <AvailableFieldCodes />
+                <section
+                  aria-label="Filled email preview"
+                  style={{
+                    marginTop: 18,
+                    border: "1px solid var(--line)",
+                    padding: 15,
+                  }}
+                >
+                  <h3>Filled preview</h3>
+                  {previewError ? (
+                    <p className={s.error} role="alert">
+                      {previewError}
                     </p>
+                  ) : preview?.key === previewKey ? (
+                    <>
+                      <strong>{preview.subject || "No subject yet"}</strong>
+                      {preview.body ? (
+                        <RichEmailPreview
+                          html={preview.previewBody ?? preview.body}
+                        />
+                      ) : (
+                        <p>No message yet</p>
+                      )}
+                      {!!preview.missingFields.length && (
+                        <p className={s.error}>
+                          Fill or remove:{" "}
+                          {preview.missingFields
+                            .map((key) => `{{${key}}}`)
+                            .join(", ")}
+                        </p>
+                      )}
+                    </>
+                  ) : (
+                    <p role="status">Updating preview…</p>
                   )}
-                </>
-              ) : (
-                <p role="status">Updating preview…</p>
+                </section>
+                {draft?.details?.reviewNeeded && (
+                  <p className={s.notice}>
+                    The transaction changed. Review the wording, recipients and
+                    attachments again.
+                    {draft.details.mergeError
+                      ? ` ${draft.details.mergeError}`
+                      : ""}
+                  </p>
+                )}
+                {draft?.details?.sendFailure && (
+                  <p className={s.notice}>
+                    The previous delivery stopped. Review before sending again.
+                  </p>
+                )}
+                <label className={s.todo} style={{ marginTop: 18 }}>
+                  <input
+                    type="checkbox"
+                    checked={confirmed}
+                    disabled={preview?.key !== previewKey}
+                    onChange={(event) => setConfirmed(event.target.checked)}
+                  />
+                  I reviewed the filled message, recipients, contact permissions
+                  and attachments.
+                </label>
+                <div
+                  className={s.formRow}
+                  style={{ marginTop: 16, flexWrap: "wrap" }}
+                >
+                  <button
+                    className={s.button}
+                    type="submit"
+                    disabled={
+                      busy ||
+                      !matter ||
+                      !connected ||
+                      !confirmed ||
+                      preview?.key !== previewKey ||
+                      !!preview?.missingFields.length ||
+                      !subject.trim() ||
+                      !body.trim() ||
+                      !addresses(to).length ||
+                      [
+                        "queued",
+                        "sending",
+                        "sent",
+                        "delivery_unknown",
+                        "cancelled",
+                      ].includes(draft?.status || "")
+                    }
+                  >
+                    <Send />
+                    Send
+                  </button>
+                  <label className={s.field}>
+                    Remind me
+                    <input
+                      className={s.input}
+                      type="date"
+                      value={remindOn}
+                      onChange={(event) => setRemindOn(event.target.value)}
+                    />
+                  </label>
+                  <button
+                    className={s.buttonSmall}
+                    type="button"
+                    onClick={() => setRemindOn(tomorrow())}
+                  >
+                    Tomorrow
+                  </button>
+                  <button
+                    className={s.buttonSecondary}
+                    type="button"
+                    disabled={
+                      busy ||
+                      !matter ||
+                      [
+                        "queued",
+                        "sending",
+                        "sent",
+                        "delivery_unknown",
+                        "cancelled",
+                      ].includes(draft?.status || "")
+                    }
+                    onClick={() => void save(false)}
+                  >
+                    <Save />
+                    Save for later
+                  </button>
+                </div>
+              </form>
+              {!connected && (
+                <div className={s.notice}>
+                  Gmail is not connected to an approved mailbox. You can prepare
+                  drafts; sending stays disabled until the connection is
+                  authorized.
+                </div>
               )}
-            </section>
-            {draft?.details?.reviewNeeded && (
-              <p className={s.notice}>
-                The transaction changed. Review the wording, recipients and
-                attachments again.
-                {draft.details.mergeError ? ` ${draft.details.mergeError}` : ""}
-              </p>
-            )}
-            {draft?.details?.sendFailure && (
-              <p className={s.notice}>
-                The previous delivery stopped. Review before sending again.
-              </p>
-            )}
-            <label className={s.todo} style={{ marginTop: 18 }}>
-              <input
-                type="checkbox"
-                checked={confirmed}
-                disabled={preview?.key !== previewKey}
-                onChange={(event) => setConfirmed(event.target.checked)}
-              />
-              I reviewed the filled message, recipients, contact permissions and
-              attachments.
-            </label>
-            <div
-              className={s.formRow}
-              style={{ marginTop: 16, flexWrap: "wrap" }}
-            >
-              <button
-                className={s.button}
-                type="submit"
-                disabled={
-                  busy ||
-                  !matter ||
-                  !connected ||
-                  !confirmed ||
-                  preview?.key !== previewKey ||
-                  !!preview?.missingFields.length ||
-                  !subject.trim() ||
-                  !body.trim() ||
-                  !addresses(to).length ||
-                  [
-                    "queued",
-                    "sending",
-                    "sent",
-                    "delivery_unknown",
-                    "cancelled",
-                  ].includes(draft?.status || "")
-                }
-              >
-                <Send />
-                Send
-              </button>
-              <label className={s.field}>
-                Remind me
-                <input
-                  className={s.input}
-                  type="date"
-                  value={remindOn}
-                  onChange={(event) => setRemindOn(event.target.value)}
-                />
-              </label>
-              <button
-                className={s.buttonSmall}
-                type="button"
-                onClick={() => setRemindOn(tomorrow())}
-              >
-                Tomorrow
-              </button>
-              <button
-                className={s.buttonSecondary}
-                type="button"
-                disabled={
-                  busy ||
-                  !matter ||
-                  [
-                    "queued",
-                    "sending",
-                    "sent",
-                    "delivery_unknown",
-                    "cancelled",
-                  ].includes(draft?.status || "")
-                }
-                onClick={() => void save(false)}
-              >
-                <Save />
-                Save for later
-              </button>
-            </div>
-          </form>
-          {!connected && (
-            <div className={s.notice}>
-              Gmail is not connected to an approved mailbox. You can prepare
-              drafts; sending stays disabled until the connection is authorized.
-            </div>
+            </>
           )}
         </fieldset>{" "}
       </div>

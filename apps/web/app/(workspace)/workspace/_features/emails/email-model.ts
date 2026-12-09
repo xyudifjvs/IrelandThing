@@ -2,6 +2,8 @@ export type Template = {
   id: string;
   name: string;
   side: string;
+  sendFromBusiness?: "hto" | "weatherly" | null;
+  defaultTo?: string[];
   phase: string;
   serviceGroup?: string | null;
   subject: string;

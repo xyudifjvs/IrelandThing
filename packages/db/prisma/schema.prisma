@@ -625,6 +625,8 @@ model CommunicationTemplate {
   id        String   @id @default(cuid())
   name      String
   side      String
+  sendFromBusiness String?
+  defaultTo Json @default("[]")
   phase     String
   subject   String
   body      String
@@ -954,12 +956,18 @@ model PrivateTodo {
   linkKind    String?
   linkId      String?
   linkSide    String?
+  recurringId String?
+  occurrenceWeek String?
+  generalTemplateId String?
+  recurringDueAt DateTime? @db.Timestamptz(3)
+  recurring RecurringTodo? @relation(fields: [recurringId], references: [id], onDelete: SetNull)
   revision    Int       @default(1)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
   owner       User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   matter      Matter?   @relation(fields: [matterId], references: [id], onDelete: Cascade)
 
+  @@unique([recurringId, occurrenceWeek])
   @@index([ownerId, completedAt, pinned, dueDate])
   @@index([ownerId, createdAt, id])
   @@index([ownerId, matterId, completedAt])
@@ -1039,4 +1047,47 @@ model TemplateGroupBackup {
  filename String
  content String
  createdAt DateTime @default(now())
+}
+
+model RecurringTodo {
+  id String @id @default(cuid())
+  ownerId String
+  name String
+  weekday Int
+  localTime String
+  templateId String?
+  enabled Boolean @default(true)
+  activatedAt DateTime @default(now())
+  startWeek String
+  lastWeek String?
+  pendingWeekday Int?
+  pendingTime String?
+  effectiveWeek String?
+  revision Int @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  todos PrivateTodo[]
+  @@index([ownerId, enabled])
+}
+model GeneralEmail {
+  id String @id @default(cuid())
+  ownerId String
+  sendFromBusiness String
+  to Json
+  cc Json @default("[]")
+  subject String
+  body String
+  previewHtml String
+  previewFingerprint String
+  source Json @default("{}")
+  templateId String?
+  todoId String?
+  status String @default("draft")
+  revision Int @default(1)
+  approvedAt DateTime?
+  sentAt DateTime?
+  providerMessageId String? @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([ownerId, createdAt])
 }

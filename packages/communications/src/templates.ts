@@ -1,3 +1,4 @@
+import { validateGeneralFields } from "./general-fields";
 import { sanitizeEmailHtml, comparableEmailBody } from "./email-html";
 import { plainEmailHtml } from "./email-body";
 import { mergeFields } from "./merge-fields";
@@ -44,7 +45,7 @@ export async function saveTemplate(
   const schema = z
     .object({
       name: z.string().min(1).max(150),
-      side: z.enum(["buyer", "seller", "both"]),
+      side: z.enum(["buyer", "seller", "both", "general"]),
       serviceGroup: z
         .enum([
           "buyer_ctc",
@@ -54,6 +55,8 @@ export async function saveTemplate(
         ])
         .nullable()
         .optional(),
+      sendFromBusiness: z.enum(["hto", "weatherly"]).nullable().optional(),
+      defaultTo: z.array(z.email()).max(80).optional(),
       phase: z.string().min(1).max(100),
       subject: z
         .string()
@@ -82,8 +85,22 @@ export async function saveTemplate(
       "TEMPLATE_GROUP_SIDE_MISMATCH",
       "Select the buyer or seller group matching this template.",
     );
-  parsed.subject = normalizeFieldCodes(parsed.subject);
-  parsed.body = normalizeFieldCodes(parsed.body);
+  if (parsed.side === "general") {
+    validateGeneralFields(parsed.subject);
+    validateGeneralFields(parsed.body);
+    parsed.phase = "general";
+    parsed.linkedStepKey = null;
+    parsed.recipientGroup = null;
+    parsed.recipientRoles = [];
+    parsed.hideNotNeededLines = false;
+    parsed.sendFromBusiness ??= "weatherly";
+  }
+  parsed.subject =
+    parsed.side === "general"
+      ? parsed.subject
+      : normalizeFieldCodes(parsed.subject);
+  parsed.body =
+    parsed.side === "general" ? parsed.body : normalizeFieldCodes(parsed.body);
   if (parsed.bodyFormat === "html")
     parsed.body = sanitizeEmailHtml(parsed.body);
   const customKeys = new Set([
@@ -92,8 +109,10 @@ export async function saveTemplate(
     ),
     ...(await listFieldDefinitions(actor)).map(({ key }) => key),
   ]);
-  validateMerge(parsed.subject, customKeys);
-  validateMerge(parsed.body, customKeys);
+  if (parsed.side !== "general") {
+    validateMerge(parsed.subject, customKeys);
+    validateMerge(parsed.body, customKeys);
+  }
   return prisma.$transaction(async (tx) => {
     let next = 1;
     let previous: Awaited<
@@ -150,6 +169,20 @@ export async function saveTemplate(
       },
     });
     if (previous) {
+      await tx.recurringTodo.updateMany({
+        where: { templateId: previous.id },
+        data: {
+          templateId: row.side === "general" ? row.id : null,
+          revision: { increment: 1 },
+        },
+      });
+      await tx.privateTodo.updateMany({
+        where: { generalTemplateId: previous.id, completedAt: null },
+        data: {
+          generalTemplateId: row.side === "general" ? row.id : null,
+          revision: { increment: 1 },
+        },
+      });
       await tx.emailWork.updateMany({
         where: { templateId: previous.id },
         data: {
@@ -194,6 +227,14 @@ export async function archiveTemplate(
         "REVISION_CONFLICT",
         "This template changed. Refresh before deleting.",
       );
+    await tx.recurringTodo.updateMany({
+      where: { templateId: id },
+      data: { templateId: null, revision: { increment: 1 } },
+    });
+    await tx.privateTodo.updateMany({
+      where: { generalTemplateId: id, completedAt: null },
+      data: { generalTemplateId: null, revision: { increment: 1 } },
+    });
     await audit(
       tx,
       actor,
@@ -210,7 +251,7 @@ export async function reorderTemplates(actor: Principal, raw: unknown) {
   assertCoordinator(actor);
   const { side, recipientGroup, serviceGroup, items } = z
     .object({
-      side: z.enum(["buyer", "seller", "both"]),
+      side: z.enum(["buyer", "seller", "both", "general"]),
       recipientGroup: z.string().trim().min(1).max(100).nullable(),
       serviceGroup: z.string().trim().min(1).max(100).nullable().optional(),
       items: z
@@ -322,7 +363,10 @@ export async function renderInDb(
   });
   if (!template?.active)
     throw new HttpError(404, "TEMPLATE_NOT_FOUND", "Template not found");
-  if (template.side !== "both" && template.side !== matter.side)
+  if (
+    template.side === "general" ||
+    (template.side !== "both" && template.side !== matter.side)
+  )
     throw new HttpError(
       422,
       "TEMPLATE_SIDE_MISMATCH",

@@ -1,3 +1,4 @@
+import { materializeRecurringTodos } from "../../../packages/matters/src/private-notes/recurring";
 import "dotenv/config";
 import { createServer } from "node:http";
 import { setTimeout as delay } from "node:timers/promises";
@@ -12,7 +13,11 @@ import {
 import { registerMatterChangeHook } from "@weatherly/matters";
 import { syncDotloop } from "@weatherly/dotloop";
 import { processReview, prepareIntakeReview } from "@weatherly/ai";
-import { recordIntakeGift, queueTerminatedServiceCheckouts, expireTerminatedServiceCheckout } from "@weatherly/billing";
+import {
+  recordIntakeGift,
+  queueTerminatedServiceCheckouts,
+  expireTerminatedServiceCheckout,
+} from "@weatherly/billing";
 import { createObjectStore } from "@weatherly/documents";
 import { createHandoffJobHandlers } from "./handoff-jobs";
 import {
@@ -32,11 +37,17 @@ let lastHeartbeat = 0;
 let lastCleanup = 0;
 let lastReminderCheck = 0;
 const privateReminders = createPrivateReminderService();
-const communicationsHandlers = createCommunicationJobHandlers(createCommunicationsService());
+const communicationsHandlers = createCommunicationJobHandlers(
+  createCommunicationsService(),
+);
 const handlers: JobRegistry = {
   ...communicationsHandlers,
-  ...createHandoffJobHandlers(createObjectStore(), communicationsHandlers["system.email"]),
-  "billing.expire_checkout": (payload) => expireTerminatedServiceCheckout(payload),
+  ...createHandoffJobHandlers(
+    createObjectStore(),
+    communicationsHandlers["system.email"],
+  ),
+  "billing.expire_checkout": (payload) =>
+    expireTerminatedServiceCheckout(payload),
   "reminder.digest": (payload) => privateReminders.handleDigest(payload),
   "dotloop.sync": async (payload) => {
     const { linkId } = z.object({ linkId: z.string() }).parse(payload);
@@ -80,6 +91,7 @@ process.on("SIGINT", () => {
   stopping = true;
 });
 console.log("Weatherly worker started");
+let lastRecurringCheck = 0;
 while (!stopping) {
   try {
     const job = await claimJob(id);
@@ -103,6 +115,10 @@ while (!stopping) {
     if (lastPoll - lastReminderCheck >= 60000) {
       await privateReminders.enqueueScheduled();
       lastReminderCheck = lastPoll;
+    }
+    if (lastPoll - lastRecurringCheck >= 60000) {
+      await materializeRecurringTodos();
+      lastRecurringCheck = lastPoll;
     }
     if (job) await executeJob(id, job, handlers);
     else await delay(1000);

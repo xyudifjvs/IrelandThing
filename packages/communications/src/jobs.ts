@@ -1,3 +1,4 @@
+import { generalSendTopic, sendGeneralJob } from "./general-email";
 import {
   serviceAgreementEmailTopic,
   sendQueuedServiceAgreement,
@@ -683,6 +684,7 @@ export function createCommunicationJobHandlers(
     return { providerMessageId: result.id };
   }
   return {
+    [generalSendTopic]: (payload: unknown) => sendGeneralJob(service, payload),
     [serviceAgreementEmailTopic]: (payload: unknown) =>
       sendQueuedServiceAgreement(service, payload),
     "gmail.sync": sync,

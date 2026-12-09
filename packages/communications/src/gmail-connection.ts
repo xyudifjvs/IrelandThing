@@ -44,7 +44,11 @@ export async function connectionStatus(
   };
 }
 
-export async function connect(this: CommunicationsService, actor: Principal) {
+export async function connect(
+  this: CommunicationsService,
+  actor: Principal,
+  includeSendAs = false,
+) {
   assertCoordinator(actor);
   assertConfigured(this.config);
   const state = randomBytes(32).toString("base64url"),
@@ -59,10 +63,16 @@ export async function connect(this: CommunicationsService, actor: Principal) {
     },
   });
   return {
-    url: this.provider.authorizationUrl(
-      state,
-      createHash("sha256").update(verifier).digest("base64url"),
-    ),
+    url: includeSendAs
+      ? this.provider.authorizationUrl(
+          state,
+          createHash("sha256").update(verifier).digest("base64url"),
+          true,
+        )
+      : this.provider.authorizationUrl(
+          state,
+          createHash("sha256").update(verifier).digest("base64url"),
+        ),
   };
 }
 
@@ -218,11 +228,17 @@ export async function disconnect(
     });
     await tx.outboxJob.updateMany({
       where: {
-        topic: { in: ["gmail.send", "gmail.sync", "gmail.renew"] },
+        topic: {
+          in: ["gmail.send", "gmail.sync", "gmail.renew", "gmail.general-send"],
+        },
         state: "pending",
         payload: { path: ["ownerId"], equals: actor.id },
       },
       data: { state: "cancelled" },
+    });
+    await tx.generalEmail.updateMany({
+      where: { ownerId: actor.id, status: "queued" },
+      data: { status: "cancelled", revision: { increment: 1 } },
     });
     await audit(
       tx,
@@ -270,7 +286,11 @@ export async function requestGmail<T>(
     });
     return response.data;
   } catch (error) {
-    if (error instanceof HttpError && error.code === "GMAIL_AUTHORIZATION")
+    if (
+      error instanceof HttpError &&
+      error.code === "GMAIL_AUTHORIZATION" &&
+      !(endpoint === "/settings/sendAs" && error.status === 403)
+    )
       await prisma.integrationConnection.update({
         where: { id: c.id },
         data: {

@@ -1,3 +1,4 @@
+import { materializeRecurringTodos } from "./recurring";
 import { prisma, type Prisma } from "@weatherly/db";
 import {
   assertCoordinator,
@@ -27,6 +28,10 @@ const todoSelection = {
   linkKind: true,
   linkId: true,
   linkSide: true,
+  recurringId: true,
+  occurrenceWeek: true,
+  generalTemplateId: true,
+  recurringDueAt: true,
   matter: {
     select: {
       propertyAddress: true,
@@ -117,6 +122,7 @@ export async function listPrivateTodos(actor: Principal, input: unknown) {
     .parse(input);
   if (view === "file" && !matterId)
     throw new HttpError(422, "FILE_REQUIRED", "Choose a file.");
+  await materializeRecurringTodos(actor.id);
   const where: Prisma.PrivateTodoWhereInput = {
     ownerId: actor.id,
     ...(matterId ? { matterId } : {}),
@@ -124,7 +130,10 @@ export async function listPrivateTodos(actor: Principal, input: unknown) {
       ? {
           completedAt: null,
           pinned: false,
-          matter: { stage: { in: activeStages } },
+          OR: [
+            { matter: { stage: { in: activeStages } } },
+            { recurringId: { not: null } },
+          ],
         }
       : {}),
   };

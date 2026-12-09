@@ -103,6 +103,8 @@ export function fileClientNames(file: TransactionFile) {
 }
 
 export function closingDate(file: Matter) {
+  if (file.stage === "closed" && file.actualClosingDate)
+    return file.actualClosingDate;
   if (hasVersionedChecklist(file)) {
     const tasks: ChecklistTaskRecord[] = file.tasks ?? [];
     const closing = tasks.find(({ stepKey }) => stepKey === "closing");

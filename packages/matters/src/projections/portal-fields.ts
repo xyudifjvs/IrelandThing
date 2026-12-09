@@ -17,7 +17,11 @@ export function portalClientNames(
 }
 
 export function portalClosedDate(
-  matter: { stage: string; details: Prisma.JsonValue },
+  matter: {
+    stage: string;
+    details: Prisma.JsonValue;
+    actualClosingDate?: string | null;
+  },
   tasks: readonly {
     stepKey: string | null;
     actualDate: string | null;
@@ -34,7 +38,11 @@ export function portalClosedDate(
       audienceAllows(visibility, audience) &&
       (audience !== "client" || status !== "not_applicable"),
   );
-  for (const value of [closing?.actualDate, closing?.dueDate]) {
+  for (const value of [
+    matter.actualClosingDate,
+    closing?.actualDate,
+    closing?.dueDate,
+  ]) {
     const parsed = dateOnly.safeParse(value);
     if (parsed.success) return parsed.data;
   }

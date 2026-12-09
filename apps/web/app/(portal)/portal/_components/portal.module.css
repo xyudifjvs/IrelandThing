@@ -740,3 +740,10 @@
     margin-left: auto;
   }
 }
+
+.teamMenu { position: relative; flex: none; }
+.teamMenu summary { cursor: pointer; display: flex; align-items: center; gap: 4px; list-style: none; white-space: nowrap; padding: 10px 0; font-size: var(--weatherly-type-small); }
+.teamMenu summary::-webkit-details-marker { display: none; }
+.teamMenu summary::after { content: "▾"; font-size: 0.7em; }
+@media (max-width: 760px) { .agentNav:has(.teamMenu) { gap: 12px; flex-wrap: wrap; } }
+.teamMenu > div { position: absolute; right: 0; top: 100%; z-index: 20; display: grid; gap: 12px; padding: 18px; min-width: 170px; background: var(--weatherly-color-dark); border: 1px solid var(--weatherly-color-secondary); }

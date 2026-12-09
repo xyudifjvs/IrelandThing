@@ -32,6 +32,7 @@ type Candidate = {
   brokerage: string | null;
   team: string | null;
   officeAddress: string | null;
+  teamLeaderView?: boolean;
   business: "hto" | "weatherly" | null;
   userId: string | null;
   agreementSentOn: string | null;
@@ -81,6 +82,7 @@ async function loadRoster(
             brokerage: true,
             team: true,
             officeAddress: true,
+            teamLeaderView: true,
             business: true,
             userId: true,
             agreementSentOn: true,

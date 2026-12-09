@@ -3,6 +3,7 @@ import { asyncHandler, principal } from "@weatherly/platform";
 import { createMatter, updateMatter } from "../commands/lifecycle";
 import {
   changeFileLifecycle,
+  editActualClosingDate,
   deleteFile,
   previewCloseOut,
   type FileLifecycleEffects,
@@ -26,6 +27,18 @@ export function registerFileLifecycleRoutes(
   effects: Pick<FileLifecycleEffects, "onTransition"> &
     Partial<Pick<FileLifecycleEffects, "beforeDelete">>,
 ) {
+  router.patch(
+    "/:id/actual-closing-date",
+    asyncHandler(async (req, res) => {
+      res.json(
+        await editActualClosingDate(
+          principal(req),
+          String(req.params.id),
+          req.body,
+        ),
+      );
+    }),
+  );
   router.get(
     "/:id/close-out",
     asyncHandler(async (req, res) =>

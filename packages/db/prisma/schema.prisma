@@ -140,6 +140,7 @@ model Matter {
   side            String
   packageCode     String
   stage           String              @default("under_contract")
+  actualClosingDate String?
   agentId         String?
   agent           User?               @relation("AgentMatters", fields: [agentId], references: [id], onDelete: SetNull)
   revision        Int                 @default(1)
@@ -807,6 +808,7 @@ model RosterAgent {
   brokerage       String?
   team            String?
   officeAddress   String?
+  teamLeaderView  Boolean             @default(false)
   notes           RosterAgentNote[]
   userId          String?             @unique
   business        Business?
@@ -983,6 +985,7 @@ model HtoClosing {
   manualSide            String?
   manualStatus          String?
   manualCloseDate       String?
+  manualContractClosingDate String?
   manualListedDate      String?
   manualPriceCents      Decimal?     @db.Decimal(16, 0)
   matchKey              String?

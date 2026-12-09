@@ -23,8 +23,11 @@ function manualData(input: z.infer<typeof manualClosingInput>) {
     manualAddress: input.address,
     manualClients: input.clients,
     manualSide: input.side,
-    manualStatus: input.status,
-    manualCloseDate: listing ? null : input.closeDate,
+    manualStatus: input.closeDate ? "closed" : input.status,
+    manualCloseDate: input.closeDate,
+    ...(input.contractClosingDate !== undefined
+      ? { manualContractClosingDate: input.contractClosingDate }
+      : {}),
     manualListedDate: input.listedDate,
     manualPriceCents: listing ? null : input.purchasePriceCents,
     matchKey: exactAddressKey(propertyAddress),

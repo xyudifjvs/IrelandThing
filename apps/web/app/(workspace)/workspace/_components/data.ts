@@ -47,6 +47,7 @@ export type Matter = {
   revision?: number;
   details?: Record<string, unknown>;
   closingDate?: string | null;
+  actualClosingDate?: string | null;
   closeAt?: string | null;
   purchasePrice?: number;
   cash?: boolean;
@@ -192,7 +193,12 @@ export function useAllMatters(enabled = true) {
   const [error, setError] = useState("");
   const request = useRef(0);
   const refresh = useCallback(async () => {
-    if(!enabled){setData([]);setLoading(false);setError("");return;}
+    if (!enabled) {
+      setData([]);
+      setLoading(false);
+      setError("");
+      return;
+    }
     const token = ++request.current;
     setLoading(true);
     setError("");
@@ -246,7 +252,22 @@ export function serviceName(m: Matter) {
     "name" in snapshot &&
     typeof snapshot.name === "string"
     ? snapshot.name
-    : ({ essentials: "Contract to Close", complete: "Contract to Close + Compliance", full_listing: "Full Listing" }[m.packageCode || ""] || label(m.packageCode));
+    : {
+        essentials: "Contract to Close",
+        complete: "Contract to Close + Compliance",
+        full_listing: "Full Listing",
+      }[m.packageCode || ""] || label(m.packageCode);
 }
 
-export function appointment(value:string|null|undefined){return value?new Date(value).toLocaleString('en-US',{year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}):'';}
+export function appointment(value: string | null | undefined) {
+  return value
+    ? new Date(value).toLocaleString("en-US", {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+        timeZoneName: "short",
+      })
+    : "";
+}

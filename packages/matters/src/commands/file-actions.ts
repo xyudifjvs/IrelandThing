@@ -7,11 +7,16 @@ import {
 import { z } from "zod";
 import { audit, requireMatter } from "../access";
 import { fileReviewPending } from "../file-review";
+import { civilDateSchema } from "@weatherly/platform/handoff-contracts";
 import { json, revision } from "../validation/common";
 
 const actionSchema = z.discriminatedUnion("action", [
   z
-    .object({ action: z.literal("close_out"), expectedRevision: revision })
+    .object({
+      action: z.literal("close_out"),
+      expectedRevision: revision,
+      actualClosingDate: civilDateSchema,
+    })
     .strict(),
   z
     .object({ action: z.literal("reopen"), expectedRevision: revision })
@@ -103,8 +108,26 @@ export async function previewCloseOut(actor: Principal, matterId: string) {
   return prisma.$transaction(async (tx) => {
     const matter = await requireMatter(actor, matterId, true, tx);
     assertTransition(matter, "close_out");
+    const closing = await tx.task.findFirst({
+      where: { matterId, stepKey: "closing" },
+      select: { dueDate: true },
+    });
+    const contractClosingDate =
+      closing?.dueDate ??
+      (
+        await tx.deadline.findFirst({
+          where: {
+            matterId,
+            label: { equals: "Closing", mode: "insensitive" },
+            status: "confirmed",
+          },
+          select: { date: true },
+        })
+      )?.date ??
+      null;
     return {
       expectedRevision: matter.revision,
+      contractClosingDate,
       uncheckedItems: await uncheckedItems(tx, matter),
     };
   });
@@ -148,7 +171,16 @@ export async function changeFileLifecycle(
     const stage = stageAfter[input.action];
     const changed = await tx.matter.update({
       where: { id: matterId },
-      data: { stage, details, revision: { increment: 1 } },
+      data: {
+        stage,
+        details,
+        ...(input.action === "close_out"
+          ? { actualClosingDate: input.actualClosingDate }
+          : input.action === "reopen"
+            ? { actualClosingDate: null }
+            : {}),
+        revision: { increment: 1 },
+      },
       select: { id: true, revision: true },
     });
     await effects.onTransition(tx, actor, {
@@ -252,5 +284,45 @@ export async function deleteFile(
       previousStage: matter.stage,
     });
     return { matterId, deleted: true };
+  });
+}
+
+export async function editActualClosingDate(
+  actor: Principal,
+  matterId: string,
+  raw: unknown,
+) {
+  assertCoordinator(actor);
+  const input = z
+    .object({ expectedRevision: revision, actualClosingDate: civilDateSchema })
+    .strict()
+    .parse(raw);
+  return prisma.$transaction(async (tx) => {
+    const matter = await requireMatter(actor, matterId, true, tx);
+    assertCurrent(matter, input.expectedRevision);
+    if (matter.stage !== "closed")
+      throw new HttpError(
+        409,
+        "FILE_NOT_CLOSED",
+        "Close out this file before correcting its actual date.",
+      );
+    const result = await tx.matter.update({
+      where: { id: matterId },
+      data: {
+        actualClosingDate: input.actualClosingDate,
+        revision: { increment: 1 },
+      },
+      select: { id: true, revision: true },
+    });
+    await audit(
+      tx,
+      actor,
+      "matter.actual_closing_date_updated",
+      "Matter",
+      matterId,
+      matterId,
+      { before: matter.actualClosingDate, after: input.actualClosingDate },
+    );
+    return result;
   });
 }

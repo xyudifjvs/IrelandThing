@@ -25,6 +25,7 @@ type AgentCalendarData = {
   through: string;
   items: CalendarItem[];
   next7: CalendarItem[];
+  agents?: { id: string; name: string }[];
 };
 
 export function AgentCalendar() {
@@ -40,7 +41,13 @@ export function AgentCalendar() {
   );
 }
 
-export function CalendarDetails({ item }: { item?: CalendarItem }) {
+export function CalendarDetails({
+  item,
+  team = false,
+}: {
+  item?: CalendarItem;
+  team?: boolean;
+}) {
   return (
     <section
       className={c.panel}
@@ -68,23 +75,29 @@ export function CalendarDetails({ item }: { item?: CalendarItem }) {
                 : ""}
             </p>
           </div>
-          <Link
-            className={s.button}
-            href={`/portal/transactions/${encodeURIComponent(item.matterId)}`}
-          >
-            Open file →
-          </Link>
+          {team && <p>{item.agentName}</p>}
+          {!team && (
+            <Link
+              className={s.button}
+              href={`/portal/transactions/${encodeURIComponent(item.matterId)}`}
+            >
+              Open file →
+            </Link>
+          )}
         </>
       ) : (
         <p>
-          Click any item on the calendar to see its details and open the file.
+          {team
+            ? "Click any item on the calendar to see its details."
+            : "Click any item on the calendar to see its details and open the file."}
         </p>
       )}
     </section>
   );
 }
 
-export function CalendarWorkspace() {
+export function CalendarWorkspace({ team = false }: { team?: boolean }) {
+  const [agentId, setAgentId] = useState("");
   const [current, setCurrent] = useState(firstCalendarMonth);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const days = monthDays(current);
@@ -92,8 +105,9 @@ export function CalendarWorkspace() {
     from: dayKey(days[0]),
     through: dayKey(days.at(-1)!),
   });
+  if (team && agentId) params.set("agentId", agentId);
   const query = useLiveData<AgentCalendarData>(
-    `/api/v1/portfolio/agent-calendar?${params}`,
+    `/api/v1/portfolio/${team ? "team-calendar" : "agent-calendar"}?${params}`,
     undefined,
     true,
   );
@@ -106,13 +120,34 @@ export function CalendarWorkspace() {
     <div className={`${s.main} ${c.main}`}>
       <div className={s.intro}>
         <div>
-          <h1>Your calendar</h1>
+          <h1>{team ? "Team calendar" : "Your calendar"}</h1>
           <p>
-            Contract deadlines and scheduled appointments for all your active
-            files.
+            {team
+              ? "Contract deadlines and scheduled appointments for all active Home Team Ohio files."
+              : "Contract deadlines and scheduled appointments for all your active files."}
           </p>
         </div>
       </div>
+      {team && (
+        <label className={s.field}>
+          Agent
+          <select
+            className={s.input}
+            value={agentId}
+            onChange={(e) => {
+              setAgentId(e.target.value);
+              setSelectedKey(null);
+            }}
+          >
+            <option value="">All agents</option>
+            {query.data?.agents?.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <div className={c.legend} aria-label="Calendar legend">
         <span>
           <i className={c.deadlineSwatch} />
@@ -129,7 +164,11 @@ export function CalendarWorkspace() {
       </div>
       {query.error ? (
         <div role="alert" className={s.panel}>
-          <p>Could not load your calendar.</p>
+          <p>
+            {query.error === "You don't have access to this page."
+              ? query.error
+              : "Could not load your calendar."}
+          </p>
           <button
             type="button"
             className={s.secondary}
@@ -171,6 +210,7 @@ export function CalendarWorkspace() {
                       ? `${calendarTime(item.at)} · `
                       : ""}
                     {shortPropertyAddress(item.propertyAddress)}
+                    {team && ` · ${item.agentName}`}
                   </small>
                 </button>
               )}
@@ -180,7 +220,7 @@ export function CalendarWorkspace() {
             )}
           </section>
           <aside className={c.sidebar}>
-            <CalendarDetails item={selected} />
+            <CalendarDetails item={selected} team={team} />
             <section className={c.panel} aria-label="Next 7 days">
               <h2>Next 7 days</h2>
               {query.loading ? (
@@ -208,6 +248,7 @@ export function CalendarWorkspace() {
                         <strong>{item.label}</strong>
                         <span>
                           {shortPropertyAddress(item.propertyAddress)}
+                          {team && ` · ${item.agentName}`}
                         </span>
                       </button>
                     </li>

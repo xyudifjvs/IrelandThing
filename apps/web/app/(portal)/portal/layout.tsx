@@ -27,7 +27,13 @@ export default function Layout({ children }: { children: ReactNode }) {
 
 function AuthenticatedPortal({ children }: { children: ReactNode }) {
   const session = useLiveData<{
-    user: { id: string; name: string; email: string; role: string };
+    user: {
+      id: string;
+      name: string;
+      email: string;
+      role: string;
+      teamLeaderView?: boolean;
+    };
   }>("/api/v1/session", undefined, true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -64,7 +70,7 @@ function AuthenticatedPortal({ children }: { children: ReactNode }) {
   return (
     <div className={`weatherly-theme ${s.page}`}>
       {user?.role === "agent" ? (
-        <AgentPortalHeader />
+        <AgentPortalHeader teamLeaderView={user?.teamLeaderView === true} />
       ) : !allowed ? (
         <header className={s.header}>
           <div className={s.headerInner}>

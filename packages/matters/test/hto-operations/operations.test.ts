@@ -215,18 +215,18 @@ describe("HTO operations", () => {
     ).rejects.toMatchObject({ code: "HTO_AGENT_REQUIRED" });
     const added = await addManualClosing(actor, {
       ...manualInput(parts),
-      closeDate: "2025-12-22",
+      contractClosingDate: "2025-12-22",
       purchasePriceCents: 900,
     });
     expect((await view()).rows[0]).toMatchObject({
       id: added.id,
-      closeDate: null,
+      closeDate: "2025-12-22",
       purchasePriceCents: null,
       listedDate: "2025-11-30",
     });
     const contract = {
       ...manualInput(parts, "under_contract"),
-      closeDate: "2025-12-22",
+      contractClosingDate: "2025-12-22",
       purchasePriceCents: 21_500_012,
       expectedRevision: added.revision,
     };
@@ -237,6 +237,7 @@ describe("HTO operations", () => {
     await updateManualClosing(actor, added.id, {
       ...contract,
       status: "closed",
+      closeDate: "2025-12-22",
       purchasePriceCents: 21_600_032,
       expectedRevision: updated.revision,
     });
@@ -290,7 +291,7 @@ describe("HTO operations", () => {
     const parts = address();
     const manual = await addManualClosing(actor, {
       ...manualInput(parts, "under_contract"),
-      closeDate: "2025-12-22",
+      contractClosingDate: "2025-12-22",
       purchasePriceCents: 25_500_032,
       clients: [people[0]],
     });
@@ -348,7 +349,7 @@ describe("HTO operations", () => {
     const parts = address();
     const manual = await addManualClosing(actor, {
       ...manualInput(parts, "under_contract"),
-      closeDate: "2025-12-22",
+      contractClosingDate: "2025-12-22",
       purchasePriceCents: 25_500_032,
     });
     const canonical = await file(parts, { seedDates: true });
@@ -559,7 +560,7 @@ describe("HTO operations", () => {
       closeDate: "2025-11-28",
       checklistCloseDate: "2025-12-22",
       actualCloseDate: "2025-11-28",
-      canonicalDateEditable: false,
+      canonicalDateEditable: true,
     });
     const composed = await listHtoOperations(
       actor,
@@ -819,7 +820,7 @@ describe("HTO operations", () => {
     await request(app)
       .post("/hto/export")
       .set("x-test-role", "coordinator")
-      .send({ filters: { agentId: rosterId } })
+      .send({ filters: { agentId: rosterId, range: "all_time" } })
       .expect(422)
       .expect(({ body }) => {
         expect(body.error).toMatchObject({
@@ -840,7 +841,7 @@ describe("HTO operations", () => {
     await request(app)
       .post("/hto/export")
       .set("x-test-role", "coordinator")
-      .send({ filters: { agentId: rosterId } })
+      .send({ filters: { agentId: rosterId, range: "all_time" } })
       .expect(200)
       .expect("Content-Type", /^text\/csv/)
       .expect(

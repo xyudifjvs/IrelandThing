@@ -10,6 +10,7 @@ export type CalendarItem = {
   location?: string;
   side?: string;
   clientNames?: string[];
+  agentName?: string;
 };
 export const calendarZone = "America/New_York";
 export const dayDate = (day: string) => new Date(day + "T12:00:00Z");

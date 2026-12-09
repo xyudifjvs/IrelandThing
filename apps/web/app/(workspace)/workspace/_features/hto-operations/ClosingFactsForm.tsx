@@ -51,7 +51,10 @@ export function ClosingFactsForm({
   const [status, setStatus] = useState<HtoStatus>(
     row?.status ?? "active_listing",
   );
-  const [closing, setClosing] = useState(row?.closeDate ?? "");
+  const [closing, setClosing] = useState(row?.actualCloseDate ?? "");
+  const [contractClosing, setContractClosing] = useState(
+    row?.checklistCloseDate ?? "",
+  );
   const [listed, setListed] = useState(row?.listedDate ?? "");
   const [price, setPrice] = useState(priceField(row?.purchasePriceCents));
   const [addressEdited, setAddressEdited] = useState(false);
@@ -152,7 +155,8 @@ export function ClosingFactsForm({
           agentRosterId: agent || null,
           side,
           status,
-          closeDate: listing ? null : closing || null,
+          closeDate: closing || null,
+          contractClosingDate: contractClosing || null,
           listedDate: listed || null,
           purchasePriceCents,
         };
@@ -236,9 +240,19 @@ export function ClosingFactsForm({
             />
           </label>
         )}
-        {!linked && !listing && (
+        {!linked && (
           <label>
-            {status === "closed" ? "Actual close date" : "Expected close date"}
+            Contract closing date
+            <input
+              type="date"
+              value={contractClosing}
+              onChange={(e) => setContractClosing(e.target.value)}
+            />
+          </label>
+        )}
+        {!linked && status === "closed" && (
+          <label>
+            Actual closing date
             <input
               type="date"
               value={closing}

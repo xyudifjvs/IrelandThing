@@ -17,6 +17,7 @@ type AccountUser = {
   id: string;
   name: string;
   role: string;
+  teamLeaderView?: boolean;
   business?: string;
   twoFactorEnabled?: boolean;
 };
@@ -37,7 +38,9 @@ export default function Page() {
   return (
     <div className={`weatherly-theme ${s.page}`}>
       {session.data?.user.role === "agent" ? (
-        <AgentPortalHeader />
+        <AgentPortalHeader
+          teamLeaderView={session.data.user.teamLeaderView === true}
+        />
       ) : (
         <header className={s.header}>
           <div className={s.headerInner}>

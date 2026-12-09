@@ -53,6 +53,7 @@ const manualFields = {
   status: htoStatus,
   closeDate: civilDateSchema.nullable(),
   listedDate: civilDateSchema.nullable(),
+  contractClosingDate: civilDateSchema.nullable().optional(),
   purchasePriceCents: htoPrice.nullable(),
 };
 export const manualClosingInput = z.object(manualFields).strict();

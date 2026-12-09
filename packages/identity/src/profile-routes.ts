@@ -43,6 +43,8 @@ async function readProfile(userId: string) {
       phone: true,
       team: true,
       officeAddress: true,
+      teamLeaderView: true,
+      business: true,
     },
   });
   return {
@@ -53,6 +55,8 @@ async function readProfile(userId: string) {
     phone: roster?.phone ?? null,
     team: roster?.team ?? null,
     officeAddress: roster?.officeAddress ?? null,
+    teamLeaderView:
+      roster?.business === "hto" && roster.teamLeaderView === true,
   };
 }
 

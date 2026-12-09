@@ -1,3 +1,4 @@
+import { CloseOutForm } from "./CloseOutForm";
 import { useEffect, useRef, useState } from "react";
 import { api, mutate } from "../../_components/data";
 import type { TransactionAction } from "../../_components/transaction-controls";
@@ -11,6 +12,7 @@ import styles from "./file-workspace.module.css";
 
 type CloseOutPreview = {
   expectedRevision: number;
+  contractClosingDate: string | null;
   uncheckedItems: { id: string; title: string }[];
 };
 
@@ -192,117 +194,107 @@ export function FileActions({
           </button>
         </div>
       </div>
-      {confirmation && (
-        <form
-          className={styles.confirmation}
-          aria-labelledby="file-action-confirmation"
-          onSubmit={(event) => {
-            event.preventDefault();
-            confirm(new FormData(event.currentTarget));
+      {confirmation?.action === "close-out" ? (
+        <CloseOutForm
+          initialDate={confirmation.contractClosingDate ?? ""}
+          cancel={dismiss}
+          save={async (actualClosingDate) => {
+            await act("lifecycle:close-out", async () => {
+              await mutate(`${base}/close-out`, {
+                expectedRevision: confirmation.expectedRevision,
+                actualClosingDate,
+              });
+              dismiss();
+            });
           }}
-        >
-          <h3 id="file-action-confirmation" ref={heading} tabIndex={-1}>
-            {confirmationTitles[confirmation.action]}
-          </h3>
-          {confirmation.action === "close-out" && (
-            <>
+        />
+      ) : (
+        confirmation && (
+          <form
+            className={styles.confirmation}
+            aria-labelledby="file-action-confirmation"
+            onSubmit={(event) => {
+              event.preventDefault();
+              confirm(new FormData(event.currentTarget));
+            }}
+          >
+            <h3 id="file-action-confirmation" ref={heading} tabIndex={-1}>
+              {confirmationTitles[confirmation.action]}
+            </h3>
+            {confirmation.action === "terminate" && (
+              <>
+                <p>
+                  The file will move to Terminated.{" "}
+                  {file.business === "hto"
+                    ? "Its linked HTO Operations row will show Fell through."
+                    : "The service fee is waived for a termination before closing."}
+                </p>
+                <label className={s.field}>
+                  Reason (optional)
+                  <textarea
+                    className={s.textarea}
+                    name="reason"
+                    maxLength={1000}
+                    rows={3}
+                    disabled={busy}
+                  />
+                </label>
+              </>
+            )}
+            {confirmation.action === "reopen" && (
               <p>
-                The file will move to Closed in Transactions and in the
-                authorized portals.{" "}
-                {file.business === "hto" &&
-                  "Its linked HTO Operations row will also show Closed."}
+                The file will return to Active and its checklist will be
+                editable again.
               </p>
-              {!!confirmation.uncheckedItems.length && (
-                <div className={s.notice}>
-                  <strong>
-                    {confirmation.uncheckedItems.length} unchecked{" "}
-                    {confirmation.uncheckedItems.length === 1
-                      ? "item"
-                      : "items"}
-                  </strong>
-                  <ul>
-                    {confirmation.uncheckedItems.map(({ id, title }) => (
-                      <li key={id}>{title}</li>
-                    ))}
-                  </ul>
-                  <p>You can still close out this file.</p>
-                </div>
-              )}
-            </>
-          )}
-          {confirmation.action === "terminate" && (
-            <>
-              <p>
-                The file will move to Terminated.{" "}
-                {file.business === "hto"
-                  ? "Its linked HTO Operations row will show Fell through."
-                  : "The service fee is waived for a termination before closing."}
+            )}
+            {confirmation.action === "delete" && (
+              <>
+                <p>
+                  This permanently deletes the file, checklist, documents, notes
+                  and email history. Its intake stays processed.
+                </p>
+                <label className={s.field}>
+                  Type DELETE to confirm
+                  <input
+                    className={s.input}
+                    name="confirmation"
+                    autoComplete="off"
+                    pattern="DELETE"
+                    required
+                    disabled={busy}
+                  />
+                </label>
+              </>
+            )}
+            {stale && (
+              <p role="alert">
+                The file changed. Cancel and reopen this action to review the
+                current file.
               </p>
-              <label className={s.field}>
-                Reason (optional)
-                <textarea
-                  className={s.textarea}
-                  name="reason"
-                  maxLength={1000}
-                  rows={3}
-                  disabled={busy}
-                />
-              </label>
-            </>
-          )}
-          {confirmation.action === "reopen" && (
-            <p>
-              The file will return to Active and its checklist will be editable
-              again.
-            </p>
-          )}
-          {confirmation.action === "delete" && (
-            <>
-              <p>
-                This permanently deletes the file, checklist, documents, notes
-                and email history. Its intake stays processed.
-              </p>
-              <label className={s.field}>
-                Type DELETE to confirm
-                <input
-                  className={s.input}
-                  name="confirmation"
-                  autoComplete="off"
-                  pattern="DELETE"
-                  required
-                  disabled={busy}
-                />
-              </label>
-            </>
-          )}
-          {stale && (
-            <p role="alert">
-              The file changed. Cancel and reopen this action to review the
-              current file.
-            </p>
-          )}
-          <div className={styles.actions}>
-            <button
-              type="submit"
-              className={
-                confirmation.action === "delete"
-                  ? styles.deleteButton
-                  : s.button
-              }
-              disabled={busy || stale}
-            >
-              {busy ? "Saving…" : confirmationLabels[confirmation.action]}
-            </button>
-            <button
-              type="button"
-              className={styles.textButton}
-              onClick={dismiss}
-              disabled={busy}
-            >
-              Cancel
-            </button>
-          </div>
-        </form>
+            )}
+            <div className={styles.actions}>
+              <button
+                type="submit"
+                className={
+                  confirmation.action === "delete"
+                    ? styles.deleteButton
+                    : s.button
+                }
+                disabled={busy || stale}
+              >
+                {busy ? "Saving…" : confirmationLabels[confirmation.action]}
+              </button>
+              <button
+                type="button"
+                className={styles.textButton}
+                onClick={dismiss}
+                disabled={busy}
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        )
       )}
     </section>
   );

@@ -183,6 +183,7 @@ try {
 
   const current = await api(owner, "GET", file, 200);
   const closed = await api(owner, "POST", `${file}/close-out`, 200, {
+    actualClosingDate: "2026-12-08",
     expectedRevision: current.revision,
   });
   assert.equal(closed.stage, "closed");

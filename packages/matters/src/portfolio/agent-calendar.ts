@@ -1,3 +1,4 @@
+import { requireTeamLeader } from "../team-access";
 import { prisma } from "@weatherly/db";
 import { HttpError, validDate, type Principal } from "@weatherly/platform";
 import { z } from "zod";
@@ -22,20 +23,26 @@ import {
 } from "./milestones";
 
 const day = z.string().refine(validDate);
-const range = z.object({ from: day, through: day }).strict();
+const range = z
+  .object({ from: day, through: day, agentId: z.string().min(1).optional() })
+  .strict();
 
 export async function listAgentCalendar(
   actor: Principal,
   raw: unknown,
   now = new Date(),
+  team = false,
 ) {
+  if (team) await requireTeamLeader(actor);
   if (actor.role !== "agent")
     throw new HttpError(
       403,
       "AGENT_REQUIRED",
       "Sign in as an agent to open this calendar.",
     );
-  const { from, through } = range.parse(raw);
+  const { from, through, agentId } = team
+    ? range.parse(raw)
+    : { ...range.omit({ agentId: true }).parse(raw), agentId: undefined };
   if (from > through || through > addCivilDays(from, 62))
     throw new HttpError(
       422,
@@ -51,13 +58,20 @@ export async function listAgentCalendar(
       const matters = await tx.matter.findMany({
         where: {
           AND: [
-            matterScope(actor),
+            team
+              ? {
+                  business: "hto",
+                  ...(agentId ? { agentRosterId: agentId } : {}),
+                }
+              : matterScope(actor),
             { stage: { in: activePortfolioStages } },
             { id: { notIn: pending.map((row) => row.matterId) } },
           ],
         },
         include: {
           tasks: true,
+          rosterAgent: { select: { id: true, name: true } },
+          agent: { select: { name: true } },
           deadlines: true,
           contacts: {
             where: peopleAudienceWhere("agent"),
@@ -119,7 +133,15 @@ export async function listAgentCalendar(
           return rows.map((row) => ({
             ...row,
             side: matter.side,
-            clientNames: portalClientNames(matter.contacts),
+            ...(team
+              ? {
+                  agentName:
+                    matter.rosterAgent?.name ??
+                    matter.agent?.name ??
+                    "Unassigned",
+                  agentRosterId: matter.agentRosterId,
+                }
+              : { clientNames: portalClientNames(matter.contacts) }),
           }));
         })
         .sort(compareMilestones);
@@ -127,6 +149,15 @@ export async function listAgentCalendar(
         nextThrough = addCivilDays(today, 7);
       return {
         today,
+        ...(team
+          ? {
+              agents: await tx.rosterAgent.findMany({
+                where: { business: "hto", archivedAt: null },
+                select: { id: true, name: true },
+                orderBy: { name: "asc" },
+              }),
+            }
+          : {}),
         through: nextThrough,
         items: events.filter(
           (event) => from <= event.day && event.day <= through,

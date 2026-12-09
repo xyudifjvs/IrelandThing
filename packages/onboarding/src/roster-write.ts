@@ -24,6 +24,7 @@ const profile = z.object({
   brokerage: brokerage.optional(),
   team: z.string().trim().max(250).optional(),
   officeAddress: z.string().trim().max(1000).optional(),
+  teamLeaderView: z.boolean().optional(),
 });
 const createInput = profile
   .extend({ email: email.optional(), business })

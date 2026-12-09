@@ -71,9 +71,9 @@ export function activeManualMatches(
         return false;
       if (
         row.manualStatus === "under_contract" &&
-        row.manualCloseDate &&
+        row.manualContractClosingDate &&
         closeDate &&
-        row.manualCloseDate !== closeDate
+        row.manualContractClosingDate !== closeDate
       )
         return false;
       return nearAddressKey(row.manualPropertyAddress) === near;
@@ -155,8 +155,8 @@ export function automaticManualMatch(
     const currentPrice = decimalCents(matter.purchasePriceCents);
     if (
       !close ||
-      !candidate.manualCloseDate ||
-      close !== candidate.manualCloseDate ||
+      !candidate.manualContractClosingDate ||
+      close !== candidate.manualContractClosingDate ||
       hasConflictingClientEmails(matter, candidate) ||
       (candidatePrice !== null &&
         currentPrice !== null &&

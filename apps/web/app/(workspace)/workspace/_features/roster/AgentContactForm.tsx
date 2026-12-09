@@ -35,6 +35,7 @@ export function AgentContactForm({
           team: String(values.get("team") || ""),
           officeAddress: String(values.get("officeAddress") || ""),
           business,
+          teamLeaderView: values.get("teamLeaderView") === "on",
           ...(email && !agent?.email ? { email } : {}),
         };
         setPending(true);
@@ -135,6 +136,16 @@ export function AgentContactForm({
             <option value="weatherly">Weatherly TC</option>
             <option value="hto">Home Team Ohio</option>
           </select>
+        </label>
+        <label className={s.field}>
+          <span>
+            <input
+              type="checkbox"
+              name="teamLeaderView"
+              defaultChecked={agent?.teamLeaderView === true}
+            />{" "}
+            Team leader view (Home Team Ohio)
+          </span>
         </label>
       </fieldset>
       {error && (

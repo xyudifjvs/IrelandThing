@@ -1,3 +1,4 @@
+import { requireTeamLeader } from "../team-access";
 import { prisma, Prisma } from "@weatherly/db";
 import { assertCoordinator, type Principal } from "@weatherly/platform";
 import {
@@ -87,8 +88,10 @@ function projectRow(
       status === "active_listing" ? null : matterCloseDate(matter);
     const closing = matter.tasks[0];
     const actualCloseDate =
-      status === "closed" && closing?.status !== "not_applicable"
-        ? (closing?.actualDate ?? null)
+      status === "closed"
+        ? (matter.actualClosingDate ??
+          (closing?.status !== "not_applicable" ? closing?.actualDate : null) ??
+          null)
         : null;
     const names = jsonRecord(jsonRecord(matter.details).structuredClientNames);
     const previous = manualClients(row);
@@ -153,9 +156,12 @@ function projectRow(
     address: address.success ? address.data : null,
     side: side.data,
     status: status.data,
-    closeDate: listing ? null : row.manualCloseDate,
-    checklistCloseDate: null,
-    actualCloseDate: null,
+    closeDate:
+      row.manualStatus === "closed"
+        ? row.manualCloseDate
+        : row.manualContractClosingDate,
+    checklistCloseDate: row.manualContractClosingDate,
+    actualCloseDate: row.manualStatus === "closed" ? row.manualCloseDate : null,
     listedDate: row.manualListedDate,
     purchasePriceCents: listing ? null : decimalCents(row.manualPriceCents),
     previousPriceCents: listing ? null : previousPriceCents,
@@ -164,7 +170,9 @@ function projectRow(
 }
 
 function countClosed(rows: readonly HtoClosingRow[]) {
-  const closed = rows.filter((row) => row.status === "closed");
+  const closed = rows.filter(
+    (row) => row.status === "closed" && !!row.actualCloseDate,
+  );
   return {
     closed: closed.length,
     closedVolumeCents: closed
@@ -190,14 +198,14 @@ export function dateMatches(
   range: HtoFilters["range"],
   now: Date,
 ) {
-  if (!row.closeDate || row.status === "active_listing" || range === "all_time")
-    return true;
+  if (range === "all_time" || row.status !== "closed") return true;
+  if (!row.actualCloseDate) return false;
   const { year, month } = yearMonth(now);
-  if (range === "this_year") return row.closeDate.startsWith(`${year}-`);
+  if (range === "this_year") return row.actualCloseDate.startsWith(`${year}-`);
   const offset = range === "last_month" ? month - 1 : month;
   const displayYear = offset === 0 ? year - 1 : year;
   const displayMonth = offset === 0 ? 12 : offset;
-  return row.closeDate.startsWith(
+  return row.actualCloseDate.startsWith(
     `${displayYear}-${String(displayMonth).padStart(2, "0")}-`,
   );
 }
@@ -206,17 +214,7 @@ export function closingDateEditable(
   matter: HtoMatter,
   historicalDateEdits: boolean,
 ) {
-  const [closing] = matter.tasks;
-  if (
-    matter.checklistVersion !== 1 ||
-    matter.stage === "listing" ||
-    !closing?.dateCapable ||
-    closing.status === "not_applicable"
-  )
-    return false;
-  if (["closed", "terminated"].includes(matter.stage))
-    return historicalDateEdits;
-  return closing.status !== "completed" && closing.status !== "signed";
+  return ["under_contract", "closing", "closed"].includes(matter.stage);
 }
 
 export async function loadHtoOperations(
@@ -359,6 +357,40 @@ export async function listHtoOperations(
   historicalDateEdits = false,
 ): Promise<HtoOperationsView> {
   assertCoordinator(actor);
+  return readHtoOperations(raw, now, historicalDateEdits);
+}
+
+export async function listTeamTransactions(
+  actor: Principal,
+  raw: unknown,
+  now = new Date(),
+) {
+  await requireTeamLeader(actor);
+  const data = await readHtoOperations(raw, now);
+  return {
+    ...data,
+    rows: data.rows.map((row) => ({
+      ...row,
+      match: null,
+      canonicalDateEditable: false,
+      clients: row.clients.map(
+        ({ firstName, lastName, name, email, phone }) => ({
+          firstName,
+          lastName,
+          name,
+          email,
+          phone,
+        }),
+      ),
+    })),
+  };
+}
+
+async function readHtoOperations(
+  raw: unknown,
+  now: Date,
+  historicalDateEdits = false,
+): Promise<HtoOperationsView> {
   const filters = htoFilters.parse(raw);
   return prisma.$transaction(
     async (tx) => {

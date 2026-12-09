@@ -112,6 +112,7 @@ describe("explicit file lifecycle", () => {
     const close = {
       expectedRevision: preview.expectedRevision,
       action: "close_out",
+      actualClosingDate: "2026-12-08",
     };
     await expect(
       changeFileLifecycle(agent, matter.id, close, effects),

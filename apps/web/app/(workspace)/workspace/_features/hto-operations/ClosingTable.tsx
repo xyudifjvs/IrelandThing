@@ -11,10 +11,19 @@ import {
 } from "./model";
 import s from "./hto.module.css";
 
+const closeDateLabel = (date: string) =>
+  new Date(date + "T12:00:00Z").toLocaleDateString("en-US", {
+    month: "numeric",
+    day: "numeric",
+    year: "2-digit",
+    timeZone: "UTC",
+  });
+
 type Candidate = NonNullable<HtoClosingRow["match"]>["candidates"][number];
 
 export function ClosingTable({
   rows,
+  readOnly = false,
   selected,
   toggleRow,
   toggleAll,
@@ -24,6 +33,7 @@ export function ClosingTable({
   matching,
 }: {
   rows: HtoClosingRow[];
+  readOnly?: boolean;
   selected: ReadonlySet<string>;
   toggleRow: (id: string) => void;
   toggleAll: () => void;
@@ -42,16 +52,18 @@ export function ClosingTable({
       <table className={s.table}>
         <thead>
           <tr>
-            <th scope="col">
-              <input
-                type="checkbox"
-                aria-label="Select all displayed closing rows"
-                checked={
-                  rows.length > 0 && rows.every(({ id }) => selected.has(id))
-                }
-                onChange={toggleAll}
-              />
-            </th>
+            {!readOnly && (
+              <th scope="col">
+                <input
+                  type="checkbox"
+                  aria-label="Select all displayed closing rows"
+                  checked={
+                    rows.length > 0 && rows.every(({ id }) => selected.has(id))
+                  }
+                  onChange={toggleAll}
+                />
+              </th>
+            )}
             <th scope="col">Agent</th>
             <th scope="col">Clients</th>
             <th scope="col">Property</th>
@@ -59,21 +71,23 @@ export function ClosingTable({
             <th scope="col">Close date</th>
             <th scope="col">Price</th>
             <th scope="col">Status</th>
-            <th scope="col" aria-label="Actions" />
+            {!readOnly && <th scope="col" aria-label="Actions" />}
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => (
             <Fragment key={row.id}>
               <tr>
-                <td>
-                  <input
-                    type="checkbox"
-                    aria-label={`Select ${row.propertyAddress}`}
-                    checked={selected.has(row.id)}
-                    onChange={() => toggleRow(row.id)}
-                  />
-                </td>
+                {!readOnly && (
+                  <td>
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${row.propertyAddress}`}
+                      checked={selected.has(row.id)}
+                      onChange={() => toggleRow(row.id)}
+                    />
+                  </td>
+                )}
                 <td>{row.agentName || "—"}</td>
                 <td>
                   {row.clients.length ? (
@@ -91,7 +105,7 @@ export function ClosingTable({
                   )}
                 </td>
                 <td>
-                  {row.matterId ? (
+                  {row.matterId && !readOnly ? (
                     <Link
                       className={s.propertyLink}
                       href={`/workspace/transactions/${encodeURIComponent(row.matterId)}`}
@@ -104,15 +118,11 @@ export function ClosingTable({
                 </td>
                 <td>{row.side === "buyer" ? "Buyer" : "Seller"}</td>
                 <td>
-                  {row.closeDate ? formatDate(row.closeDate) : "—"}
-                  {row.actualCloseDate && (
-                    <>
-                      <span className={s.detail}>Actual</span>
-                      <span className={s.detail}>
-                        Checklist · {formatDate(row.checklistCloseDate)}
-                      </span>
-                    </>
-                  )}
+                  {row.actualCloseDate
+                    ? closeDateLabel(row.actualCloseDate)
+                    : row.status !== "closed" && row.checklistCloseDate
+                      ? `On or before ${closeDateLabel(row.checklistCloseDate)}`
+                      : "—"}
                 </td>
                 <td className={s.money}>
                   {row.purchasePriceCents == null
@@ -133,30 +143,36 @@ export function ClosingTable({
                       Listed {formatDate(row.listedDate)}
                     </span>
                   )}
-                  {row.matterId && (
+                  {row.matterId && !readOnly && (
                     <span className={s.detail}>From your transaction file</span>
                   )}
                 </td>
-                <td>
-                  <button
-                    className={s.quiet}
-                    onClick={() => edit(row)}
-                    aria-label={`Edit ${row.propertyAddress}`}
-                  >
-                    Edit
-                  </button>
-                  {row.canonicalDateEditable && (
+                {!readOnly && (
+                  <td>
                     <button
                       className={s.quiet}
-                      onClick={() => editDate(row)}
-                      aria-label={`Edit close date for ${row.propertyAddress}`}
+                      onClick={() => edit(row)}
+                      aria-label={`Edit ${row.propertyAddress}`}
                     >
-                      Close date
+                      Edit
                     </button>
-                  )}
-                </td>
+                    {(!row.matterId || row.canonicalDateEditable) && (
+                      <button
+                        className={s.quiet}
+                        onClick={() => editDate(row)}
+                        aria-label={`${row.matterId ? (row.status === "closed" ? "Edit close date" : "Close out file") : "Close date"} for ${row.propertyAddress}`}
+                      >
+                        {row.matterId
+                          ? row.status === "closed"
+                            ? "Edit close date"
+                            : "Close out file"
+                          : "Close date"}
+                      </button>
+                    )}
+                  </td>
+                )}
               </tr>
-              {row.match && (
+              {!readOnly && row.match && (
                 <tr className={s.match}>
                   <td colSpan={9}>
                     <p>

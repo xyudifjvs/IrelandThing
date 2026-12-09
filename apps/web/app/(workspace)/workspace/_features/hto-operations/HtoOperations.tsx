@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useLiveData } from "../../../../_components/useLiveData";
 import { Download, Info, Plus } from "lucide-react";
 import { mutate, useData } from "../../_components/data";
 import { ClosingDateForm } from "./ClosingDateForm";
@@ -66,10 +67,17 @@ async function downloadCsv(
   return [];
 }
 
-export function HtoOperations() {
+export function HtoOperations({ readOnly = false }: { readOnly?: boolean }) {
   const [filters, setFilters] = useState<HtoFilters>({ range: "this_year" });
-  const { data, error, loading, refresh } = useData<HtoOperationsView>(
-    listPath(filters),
+  const { data, error, loading, refresh } = useLiveData<HtoOperationsView>(
+    readOnly
+      ? listPath(filters).replace(
+          apiPath,
+          "/api/v1/portfolio/team-transactions",
+        )
+      : listPath(filters),
+    undefined,
+    true,
   );
   const [selected, setSelected] = useState(new Set<string>());
   const [editor, setEditor] = useState<Editor | null>(null);
@@ -167,31 +175,37 @@ export function HtoOperations() {
   return (
     <section className={s.page} aria-labelledby="hto-heading">
       <header className={s.heading}>
-        <h1 id="hto-heading">HTO Operations</h1>
-        <div className={s.actions}>
-          <button
-            ref={addButton}
-            className={s.secondary}
-            disabled={!data}
-            onClick={() => openEditor({ kind: "facts", row: null })}
-          >
-            <Plus aria-hidden="true" /> Add a row
-          </button>
-          <button
-            className={s.primary}
-            disabled={!rows.length || exporting || loading}
-            onClick={() => void exportRows()}
-          >
-            <Download aria-hidden="true" />{" "}
-            {exporting ? "Preparing download…" : "Download for FUB (CSV)"}
-          </button>
-        </div>
+        <h1 id="hto-heading">
+          {readOnly ? "Team transactions" : "HTO Operations"}
+        </h1>
+        {!readOnly && (
+          <div className={s.actions}>
+            <button
+              ref={addButton}
+              className={s.secondary}
+              disabled={!data}
+              onClick={() => openEditor({ kind: "facts", row: null })}
+            >
+              <Plus aria-hidden="true" /> Add a row
+            </button>
+            <button
+              className={s.primary}
+              disabled={!rows.length || exporting || loading}
+              onClick={() => void exportRows()}
+            >
+              <Download aria-hidden="true" />{" "}
+              {exporting ? "Preparing download…" : "Download for FUB (CSV)"}
+            </button>
+          </div>
+        )}
       </header>
-      <p className={s.tip}>
-        <Info aria-hidden="true" /> Filter to one agent before downloading to
-        assign the whole file to that agent in Follow Up Boss.
-      </p>
-      {editor && (
+      {!readOnly && (
+        <p className={s.tip}>
+          <Info aria-hidden="true" /> Filter to one agent before downloading to
+          assign the whole file to that agent in Follow Up Boss.
+        </p>
+      )}
+      {!readOnly && editor && (
         <div ref={editorArea} tabIndex={-1} className={s.editorArea}>
           {editor.kind === "facts" ? (
             <ClosingFactsForm
@@ -342,6 +356,7 @@ export function HtoOperations() {
         <div className={s.content}>
           {rows.length ? (
             <ClosingTable
+              readOnly={readOnly}
               rows={rows}
               selected={selected}
               toggleRow={(id) => {

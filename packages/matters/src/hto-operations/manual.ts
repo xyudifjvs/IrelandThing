@@ -17,16 +17,26 @@ import {
 function manualData(input: z.infer<typeof manualClosingInput>) {
   const propertyAddress = formatHtoAddress(input.address);
   const listing = input.status === "active_listing";
+  // Older open tabs used closeDate for expected dates. Only the new, split
+  // payload (or an explicit Closed status) treats it as an actual closing.
+  const actualDate =
+    input.status === "closed" || input.contractClosingDate !== undefined
+      ? input.closeDate
+      : null;
+  const contractDate =
+    input.contractClosingDate === undefined && input.status !== "closed"
+      ? input.closeDate
+      : input.contractClosingDate;
   return {
     manualAgentRosterId: input.agentRosterId,
     manualPropertyAddress: propertyAddress,
     manualAddress: input.address,
     manualClients: input.clients,
     manualSide: input.side,
-    manualStatus: input.closeDate ? "closed" : input.status,
-    manualCloseDate: input.closeDate,
-    ...(input.contractClosingDate !== undefined
-      ? { manualContractClosingDate: input.contractClosingDate }
+    manualStatus: actualDate ? "closed" : input.status,
+    manualCloseDate: actualDate,
+    ...(contractDate !== undefined
+      ? { manualContractClosingDate: contractDate }
       : {}),
     manualListedDate: input.listedDate,
     manualPriceCents: listing ? null : input.purchasePriceCents,

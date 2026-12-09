@@ -155,7 +155,7 @@ export function ClosingFactsForm({
           agentRosterId: agent || null,
           side,
           status,
-          closeDate: closing || null,
+          closeDate: status === "closed" ? closing || null : null,
           contractClosingDate: contractClosing || null,
           listedDate: listed || null,
           purchasePriceCents,

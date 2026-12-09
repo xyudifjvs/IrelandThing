@@ -354,3 +354,31 @@ it("rejects team write routes, admin reads/mutations and permission self-escalat
     .send({ teamLeaderView: true })
     .expect(422);
 });
+
+it("never interprets an old open-tab expected-date payload as an actual closing", async () => {
+  const row = await addManualClosing(owner, {
+    address: {
+      street: prefix + " legacy",
+      city: "Test",
+      state: "OH",
+      zip: "00000",
+    },
+    agentRosterId: rosterId,
+    clients: [],
+    side: "seller",
+    status: "under_contract",
+    closeDate: "2026-12-20",
+    listedDate: null,
+    purchasePriceCents: null,
+  });
+  rows.push(row.id);
+  expect(
+    (await listTeamTransactions(leader, { range: "all_time" })).rows.find(
+      (r) => r.id === row.id,
+    ),
+  ).toMatchObject({
+    status: "under_contract",
+    checklistCloseDate: "2026-12-20",
+    actualCloseDate: null,
+  });
+});

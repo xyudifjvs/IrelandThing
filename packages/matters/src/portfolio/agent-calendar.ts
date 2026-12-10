@@ -1,3 +1,8 @@
+import {
+  htoAgentAccount,
+  htoAgentFilter,
+  htoLinkedAgent,
+} from "../hto-operations/agent-link";
 import { requireTeamLeader } from "../team-access";
 import { prisma } from "@weatherly/db";
 import { HttpError, validDate, type Principal } from "@weatherly/platform";
@@ -61,7 +66,7 @@ export async function listAgentCalendar(
             team
               ? {
                   business: "hto",
-                  ...(agentId ? { agentRosterId: agentId } : {}),
+                  ...(agentId ? htoAgentFilter(agentId) : {}),
                 }
               : matterScope(actor),
             { stage: { in: activePortfolioStages } },
@@ -71,7 +76,7 @@ export async function listAgentCalendar(
         include: {
           tasks: true,
           rosterAgent: { select: { id: true, name: true } },
-          agent: { select: { name: true } },
+          agent: { select: htoAgentAccount },
           deadlines: true,
           contacts: {
             where: peopleAudienceWhere("agent"),
@@ -136,10 +141,10 @@ export async function listAgentCalendar(
             ...(team
               ? {
                   agentName:
-                    matter.rosterAgent?.name ??
+                    htoLinkedAgent(matter)?.name ??
                     matter.agent?.name ??
                     "Unassigned",
-                  agentRosterId: matter.agentRosterId,
+                  agentRosterId: htoLinkedAgent(matter)?.id ?? null,
                 }
               : { clientNames: portalClientNames(matter.contacts) }),
           }));

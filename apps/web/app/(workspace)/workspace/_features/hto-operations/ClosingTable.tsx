@@ -5,19 +5,12 @@ import Link from "next/link";
 import { formatDate } from "@weatherly/ui";
 import {
   clientName,
+  closingDateText,
   formatCents,
   statusLabels,
   type HtoClosingRow,
 } from "./model";
 import s from "./hto.module.css";
-
-const closeDateLabel = (date: string) =>
-  new Date(date + "T12:00:00Z").toLocaleDateString("en-US", {
-    month: "numeric",
-    day: "numeric",
-    year: "2-digit",
-    timeZone: "UTC",
-  });
 
 type Candidate = NonNullable<HtoClosingRow["match"]>["candidates"][number];
 
@@ -117,13 +110,7 @@ export function ClosingTable({
                   )}
                 </td>
                 <td>{row.side === "buyer" ? "Buyer" : "Seller"}</td>
-                <td>
-                  {row.actualCloseDate
-                    ? closeDateLabel(row.actualCloseDate)
-                    : row.status !== "closed" && row.checklistCloseDate
-                      ? `On or before ${closeDateLabel(row.checklistCloseDate)}`
-                      : "—"}
-                </td>
+                <td>{closingDateText(row)}</td>
                 <td className={s.money}>
                   {row.purchasePriceCents == null
                     ? "—"

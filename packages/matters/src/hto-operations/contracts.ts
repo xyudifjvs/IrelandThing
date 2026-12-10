@@ -109,6 +109,7 @@ export type HtoClosingRow = {
   status: HtoStatus;
   closeDate: string | null;
   checklistCloseDate: string | null;
+  checklistCloseDateText?: string | null;
   actualCloseDate: string | null;
   listedDate: string | null;
   purchasePriceCents: number | null;

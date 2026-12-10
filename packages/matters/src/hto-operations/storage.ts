@@ -1,5 +1,6 @@
 import { prisma, type Prisma } from "@weatherly/db";
 import { HttpError } from "@weatherly/platform";
+import { htoAgentAccount } from "./agent-link";
 import { fileReviewPending } from "../file-review";
 
 export const eligibleStages = [
@@ -12,7 +13,7 @@ export const eligibleStages = [
 
 export const htoMatterInclude = {
   rosterAgent: { select: { id: true, name: true } },
-  agent: { select: { id: true, name: true } },
+  agent: { select: htoAgentAccount },
   contacts: {
     where: { retiredAt: null, role: { in: ["client", "buyer", "seller"] } },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
@@ -24,6 +25,7 @@ export const htoMatterInclude = {
       actualDate: true,
       status: true,
       dateCapable: true,
+      details: true,
     },
   },
 } satisfies Prisma.MatterInclude;

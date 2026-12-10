@@ -51,3 +51,25 @@ export function readPrice(value: string) {
     throw new Error("Enter a smaller purchase price.");
   return Number(cents);
 }
+
+/** Display wording never becomes a date used for sorting, reminders or totals. */
+export function closingDateText(row: {
+  status: HtoStatus;
+  actualCloseDate: string | null;
+  checklistCloseDate: string | null;
+  checklistCloseDateText?: string | null;
+}) {
+  const date = (value: string) =>
+    new Date(value + "T12:00:00Z").toLocaleDateString("en-US", {
+      month: "numeric",
+      day: "numeric",
+      year: "2-digit",
+      timeZone: "UTC",
+    });
+  if (row.actualCloseDate) return date(row.actualCloseDate);
+  if (row.status === "closed") return "—";
+  if (row.checklistCloseDateText?.trim()) return row.checklistCloseDateText;
+  return row.checklistCloseDate
+    ? `On or before ${date(row.checklistCloseDate)}`
+    : "—";
+}

@@ -205,12 +205,20 @@ export function CalendarWorkspace({ team = false }: { team?: boolean }) {
                   onClick={() => select(item)}
                 >
                   <strong>{item.label}</strong>
-                  <small>
+                  <small
+                    style={
+                      team
+                        ? { whiteSpace: "normal", overflowWrap: "anywhere" }
+                        : undefined
+                    }
+                  >
                     {item.kind === "appointment" && item.at
                       ? `${calendarTime(item.at)} · `
                       : ""}
                     {shortPropertyAddress(item.propertyAddress)}
-                    {team && ` · ${item.agentName}`}
+                    {team &&
+                      item.agentName &&
+                      ` · ${item.agentName.trim().split(/\s+/)[0]}`}
                   </small>
                 </button>
               )}

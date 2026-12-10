@@ -1,3 +1,4 @@
+import { htoLinkedAgent } from "./agent-link";
 import { requireTeamLeader } from "../team-access";
 import { prisma, Prisma } from "@weatherly/db";
 import { assertCoordinator, type Principal } from "@weatherly/platform";
@@ -84,9 +85,12 @@ function projectRow(
   if (matter) {
     if (!eligibleMatter(matter)) return null;
     const status = fileStatus(matter.stage);
-    const checklistCloseDate =
-      status === "active_listing" ? null : matterCloseDate(matter);
+    const checklistCloseDate = matterCloseDate(matter);
     const closing = matter.tasks[0];
+    const wording = jsonRecord(closing?.details).dateWording;
+    const checklistCloseDateText =
+      typeof wording === "string" && wording.trim() ? wording : null;
+    const rosterAgent = htoLinkedAgent(matter);
     const actualCloseDate =
       status === "closed"
         ? (matter.actualClosingDate ??
@@ -101,8 +105,8 @@ function projectRow(
       matterId: matter.id,
       matterRevision: matter.revision,
       canonicalDateEditable: closingDateEditable(matter, historicalDateEdits),
-      agentRosterId: matter.agentRosterId,
-      agentName: matter.rosterAgent?.name ?? matter.agent?.name ?? null,
+      agentRosterId: rosterAgent?.id ?? null,
+      agentName: rosterAgent?.name ?? matter.agent?.name ?? null,
       clients: matter.contacts.map((contact) => {
         const fields = jsonRecord(names[contact.id]);
         const firstName =
@@ -125,8 +129,13 @@ function projectRow(
       address: matterAddress(matter),
       side: side.data,
       status,
-      closeDate: actualCloseDate ?? checklistCloseDate,
+      // Keep the existing export date semantics; the column separately reads
+      // the Closing step wording/date for every linked file.
+      closeDate:
+        actualCloseDate ??
+        (status === "active_listing" ? null : checklistCloseDate),
       checklistCloseDate,
+      checklistCloseDateText,
       actualCloseDate,
       listedDate: null,
       purchasePriceCents:

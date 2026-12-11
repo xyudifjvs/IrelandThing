@@ -26,6 +26,7 @@ import Link from "next/link";
 import Image from "next/image";
 import * as icons from "lucide-react";
 import * as weatherlyUi from "@weatherly/ui";
+import * as handoffContracts from "@weatherly/platform/handoff-contracts";
 import * as dataModule from "../../apps/web/app/(workspace)/workspace/_components/data";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -73,6 +74,7 @@ function loadView(path: string): Record<string, unknown> {
     if (name === "next/navigation") return { usePathname: () => "/account" };
     if (name === "lucide-react") return icons;
     if (name === "@weatherly/ui") return weatherlyUi;
+    if (name === "@weatherly/platform/handoff-contracts") return handoffContracts;
     if (name.endsWith("/_components/data")) return dataAdapter;
     if (name.endsWith("/_components/useLiveData"))
       return { useLiveData: dataAdapter.useData };

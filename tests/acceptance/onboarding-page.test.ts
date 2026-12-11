@@ -23,12 +23,12 @@ describe("public onboarding connection choices", () => {
       "Sign & Get Started.",
     ]);
     expect(within(grid, "p").map(textContent)).toEqual([
-      "Book a Zoom call or send me an email.",
+      "Book a quick call to see how it works.",
       "It arrives in your email.",
       "Sign the agreement, and you'll receive an invite to set up your Agent Portal.",
     ]);
   });
-  it("keeps the Zoom note phrase together and the booking action in place", () => {
+  it("keeps the call note phrase together and the booking action in place", () => {
     const nowrap = elements(
       (el) =>
         el.name === "span" && el.attribs.style?.includes("white-space: nowrap"),

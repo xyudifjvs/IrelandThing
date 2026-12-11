@@ -389,7 +389,7 @@ function BookingRequest() {
           request.current.received = saved.id;
           setResult({
             message:
-              "Call request saved. Ireland will confirm availability; no meeting, Zoom link or email has been created.",
+              "Call request saved. Ireland will confirm availability; no meeting, meeting link or email has been created.",
             id: saved.id,
           });
         } catch (error) {

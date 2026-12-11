@@ -10,7 +10,7 @@ export const publicPages = {
   "/services": {
     title: "Services and pricing",
     description:
-      "For Howard Hanna agents only: Contract to Close ($425) and Contract to Close + Compliance ($515), buyer or seller side. Fees are due at closing. Full Listing coming soon.",
+      "For Howard Hanna agents only: Contract to Close + Compliance · $515, buyer or seller side. Fees are due at closing. Full Listing coming soon.",
   },
   "/process": {
     title: "How transaction coordination works",
@@ -20,7 +20,7 @@ export const publicPages = {
   "/onboarding": {
     title: "Work with Ireland",
     description:
-      "Howard Hanna agents can request an introductory meeting with Ireland to discuss transactions, Howard Hanna file requirements and Weatherly service options.",
+      "Howard Hanna agents can request an introductory meeting with Ireland to discuss transactions, Howard Hanna file requirements and Contract to Close + Compliance · $515.",
   },
   "/faq": {
     title: "Transaction coordination questions",

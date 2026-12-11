@@ -1,3 +1,4 @@
+import { serviceDisplayName } from "@weatherly/platform/handoff-contracts";
 import type { Prisma } from "@weatherly/db";
 import type { Principal } from "@weatherly/platform";
 import { contactRoleFamily } from "../../contacts/src/transaction-sources";
@@ -107,7 +108,10 @@ export async function canonicalMergeFields(
   const assigned = people.filter(({ role }) =>
     ["agent", "my_agent"].includes(role),
   );
-  const packageName = packages[matter.packageCode] ?? matter.packageCode;
+  const packageName = serviceDisplayName(
+    matter,
+    packages[matter.packageCode] ?? matter.packageCode,
+  );
   const fields = [
     field("propertyAddress", "Property address", row(matter.propertyAddress)),
     field(
@@ -139,7 +143,17 @@ export async function canonicalMergeFields(
           ? [{ id: agent.id, value: agent.email }]
           : [],
     ),
-    field("packageName", "Service package", row(packageName)),
+    {
+      ...field("packageName", "Service package", row(packageName)),
+      ...(matter.business === "hto"
+        ? {
+            value: "",
+            status: "confirmed" as const,
+            optionalBlank: true,
+            checklistNotNeeded: true,
+          }
+        : {}),
+    },
     field("coordinatorName", "Coordinator name", [
       { id: actor.id, value: actor.name },
     ]),

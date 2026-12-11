@@ -80,8 +80,19 @@ export function renderBodyFields(
   hide: boolean,
   format?: string,
 ) {
+  const noService = fields.filter(
+    (f) =>
+      canonicalFieldKey(f.key) === "package_name" &&
+      f.optionalBlank &&
+      f.status === "confirmed" &&
+      !f.value?.trim(),
+  );
   if (format !== "html") {
-    const clean = omitNotNeededLines(source, fields, hide),
+    const clean = omitNotNeededLines(
+        omitNotNeededLines(source, noService, true),
+        fields,
+        hide,
+      ),
       result = replaceFieldText(clean, fields, true);
     return {
       ...result,
@@ -90,6 +101,12 @@ export function renderBodyFields(
     };
   }
   let clean = sanitizeEmailHtml(source);
+  if (noService.length)
+    clean = omitHtmlFieldLines(
+      clean,
+      new Set(["package_name"]),
+      canonicalFieldKey,
+    );
   if (hide)
     clean = omitHtmlFieldLines(
       clean,

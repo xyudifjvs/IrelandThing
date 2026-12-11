@@ -1,3 +1,4 @@
+import { serviceDisplayName } from "@weatherly/platform/handoff-contracts";
 import { prisma, Prisma } from "@weatherly/db";
 import { type Principal } from "@weatherly/platform";
 import {
@@ -88,7 +89,8 @@ export async function legacyMergeFields(
     {
       key: "packageName",
       label: "Service package",
-      value:
+      value: serviceDisplayName(
+        matter,
         typeof asRecord(details.serviceSnapshot).name === "string"
           ? String(asRecord(details.serviceSnapshot).name)
           : {
@@ -96,7 +98,11 @@ export async function legacyMergeFields(
               complete: "Contract to Close + Compliance",
               full_listing: "Full Listing",
             }[matter.packageCode] || matter.packageCode,
+      ),
       status: "confirmed",
+      ...(matter.business === "hto"
+        ? { optionalBlank: true, checklistNotNeeded: true }
+        : {}),
       sourceIds: [matter.id],
     },
     {

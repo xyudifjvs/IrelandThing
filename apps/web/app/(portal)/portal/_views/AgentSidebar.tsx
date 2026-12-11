@@ -1,5 +1,6 @@
 "use client";
 
+import { weatherlyServiceName } from "@weatherly/platform/handoff-contracts";
 import { useState } from "react";
 import { api } from "@weatherly/ui";
 import { useLiveData } from "../../../_components/useLiveData";
@@ -91,35 +92,43 @@ export function AgentSidebar({ file }: { file: PortalFile }) {
   const visibleGift = gift && gift.status !== "cancelled" ? gift : null;
   return (
     <aside className={s.sidebar} aria-label="File information">
-      {(service || visibleGift) && (
-        <section className={s.panel} aria-label="Your service">
-          <h2>Your service</h2>
-          {service && (
-            <FeeLine
-              fee={service}
-              status={
-                file.stage === "terminated" &&
-                service.status === "due_at_closing"
-                  ? "No service fee is due."
-                  : service.status === "due_at_closing"
-                    ? "Due at closing. Ireland will send a payment link."
-                    : feeStatus(service)
-              }
-            />
-          )}
-          {visibleGift && (
-            <FeeLine
-              fee={visibleGift}
-              name={`Closing gift · ${visibleGift.name}`}
-              status={
-                ["awaiting_quote", "quoted"].includes(visibleGift.status)
-                  ? "Ireland will send a payment link."
-                  : feeStatus(visibleGift)
-              }
-            />
-          )}
-        </section>
-      )}
+      {file.business !== "hto" &&
+        (file.business === "weatherly" || service || visibleGift) && (
+          <section className={s.panel} aria-label="Your service">
+            <h2>Your service</h2>
+            {file.business === "weatherly" ? (
+              <>
+                <strong>{weatherlyServiceName}</strong>
+                <p>Payment due at closing.</p>
+              </>
+            ) : (
+              service && (
+                <FeeLine
+                  fee={service}
+                  status={
+                    file.stage === "terminated" &&
+                    service.status === "due_at_closing"
+                      ? "No service fee is due."
+                      : service.status === "due_at_closing"
+                        ? "Due at closing. Ireland will send a payment link."
+                        : feeStatus(service)
+                  }
+                />
+              )
+            )}
+            {visibleGift && (
+              <FeeLine
+                fee={visibleGift}
+                name={`Closing gift · ${visibleGift.name}`}
+                status={
+                  ["awaiting_quote", "quoted"].includes(visibleGift.status)
+                    ? "Ireland will send a payment link."
+                    : feeStatus(visibleGift)
+                }
+              />
+            )}
+          </section>
+        )}
       {file.stage !== "terminated" && <ClientLink matterId={file.id} />}
       <CoordinatorContact file={file} />
       <PortalPeople people={file.people || []} />

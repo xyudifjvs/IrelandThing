@@ -11,12 +11,18 @@ export function AppointmentConfirmations({
   hasCompliance?: boolean;
   packageCode?: string;
 }) {
-  hasCompliance = packageCode ? packageCode === "complete" : hasCompliance;
+  hasCompliance =
+    business === "weatherly" ||
+    (packageCode ? packageCode === "complete" : hasCompliance);
   const hto = business === "hto",
     address = hto ? "office@hometeamohio.com" : "ireland@weatherlytc.com";
   return (
     <div className={s.appointmentConfirmations}>
-      <strong>Keep me in the loop:</strong>{" "}
+      <strong>
+        {business === "weatherly"
+          ? "Weatherly TC · Contract to Close + Compliance"
+          : "Keep me in the loop:"}
+      </strong>{" "}
       {hto || hasCompliance
         ? "Please forward all inspection, appraisal and walkthrough confirmations (including ShowingTime approvals) to "
         : "Please forward all newly executed transaction documents, as well as any inspection, appraisal or walkthrough confirmations (including ShowingTime approvals), to "}

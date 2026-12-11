@@ -29,7 +29,7 @@ function ChangeBusiness({
   const [service, setService] = useState<"essentials" | "complete" | "">(
     file.packageCode === "essentials" || file.packageCode === "complete"
       ? file.packageCode
-      : "",
+      : "complete",
   );
   const selection: TransactionBusiness | null =
     business === "hto"
@@ -160,9 +160,7 @@ export function FileHeader({
                   className={styles.business}
                   data-service={file.packageCode}
                 >
-                  {file.packageCode === "complete"
-                    ? "Contract to Close + Compliance"
-                    : "Contract to Close"}
+                  {"Contract to Close + Compliance"}
                 </span>
               ) : (
                 <button

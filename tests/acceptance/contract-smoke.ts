@@ -422,7 +422,7 @@ try {
       )
       .map((c: { priceCents: number }) => c.priceCents)
       .sort((a: number, b: number) => a - b),
-    [42500, 51500, 62500],
+    [51500],
   );
   assert.equal(
     (

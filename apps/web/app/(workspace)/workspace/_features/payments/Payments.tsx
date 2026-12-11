@@ -21,47 +21,50 @@ export function Payments() {
     <>
       <Heading
         eyebrow="Service fees"
-        title="Payments & service levels"
+        title="Payments & service"
         subtitle="View service prices and track payments."
       />
       <div className={s.cardGrid}>
         {catalog.loading
           ? [0, 1, 2].map((i) => <div key={i} className={s.skeleton} />)
-          : catalog.data?.map((c) => (
-              <section className={s.integrationCard} key={c.code}>
-                <p className={s.eyebrow}>
-                  {c.code === "full_listing"
-                    ? "Seller side"
-                    : "Buyer & seller side"}
-                </p>
-                <h3>{c.name}</h3>
-                <p
-                  style={{
-                    fontFamily: "Georgia",
-                    fontSize: 33,
-                    color: "#69533b",
-                    margin: "22px 0",
-                  }}
-                >
-                  {c.approved
-                    ? new Intl.NumberFormat("en-US", {
-                        style: "currency",
-                        currency: c.currency || "USD",
-                        maximumFractionDigits: 0,
-                      }).format(c.priceCents / 100)
-                    : c.code === "full_listing"
-                      ? "Coming soon"
-                      : "Confirm with Ireland"}
-                </p>
-                <p>
-                  {c.code === "essentials"
-                    ? "Contract-to-close coordination, communication and deadlines."
-                    : c.code === "complete"
-                      ? "Contract-to-close support with compliance."
-                      : "Pre-listing paperwork and coordination through the final closing."}
-                </p>
-              </section>
-            ))}
+          : catalog.data
+              ?.filter((c) => c.code === "complete")
+              .map((c) => (
+                <section className={s.integrationCard} key={c.code}>
+                  <p className={s.eyebrow}>
+                    {c.code === "full_listing"
+                      ? "Seller side"
+                      : "Buyer & seller side"}
+                  </p>
+                  <h3>{c.name}</h3>
+                  <p
+                    style={{
+                      fontFamily: "Georgia",
+                      fontSize: 33,
+                      color: "#69533b",
+                      margin: "22px 0",
+                    }}
+                  >
+                    {c.approved
+                      ? new Intl.NumberFormat("en-US", {
+                          style: "currency",
+                          currency: c.currency || "USD",
+                          maximumFractionDigits: 0,
+                        }).format(c.priceCents / 100)
+                      : c.code === "full_listing"
+                        ? "Coming soon"
+                        : "Confirm with Ireland"}
+                    {c.code === "complete" && " per side"}
+                  </p>
+                  <p>
+                    {c.code === "essentials"
+                      ? "Contract-to-close coordination, communication and deadlines."
+                      : c.code === "complete"
+                        ? "Contract-to-close support with compliance."
+                        : "Pre-listing paperwork and coordination through the final closing."}
+                  </p>
+                </section>
+              ))}
       </div>
       {catalog.error && <p className={s.error}>{catalog.error}</p>}
       <PaymentLink />

@@ -1,3 +1,4 @@
+import { currentIntakeService } from "./service-policy";
 import {
   serviceSettings,
   intakeWithoutGifts,
@@ -63,10 +64,14 @@ export async function saveIntakeDraft(
         "ALREADY_SUBMITTED",
         "Submitted intake is immutable",
       );
+    const membership = await getAgentMembership(draft.userId, tx);
     const result = await tx.intakeDraft.updateMany({
       where: { id, revision: expectedRevision, status: "draft" },
       data: {
-        payload: payload as Prisma.InputJsonValue,
+        payload: currentIntakeService(
+          payload,
+          membership.business,
+        ) as Prisma.InputJsonValue,
         revision: { increment: 1 },
       },
     });
@@ -146,18 +151,21 @@ export async function submitIntake(
           }),
         };
       }
+      const membership = await getAgentMembership(draft.userId, tx);
+      const { business, rosterAgentId } = membership;
       const { offerClosingGifts } = await serviceSettings(tx);
       const data = intakePayload.parse(
-        offerClosingGifts
-          ? draft.payload
-          : intakeWithoutGifts(draft.payload as Record<string, unknown>),
+        currentIntakeService(
+          offerClosingGifts
+            ? draft.payload
+            : intakeWithoutGifts(draft.payload as Record<string, unknown>),
+          business,
+        ),
       );
       // This applies only to a new receipt; existing transactions and snapshots are immutable.
       data.directContact = "copy_agent";
       if (data.referenceIntake)
         data.referenceIntake.fields.directContact = "copy_agent";
-      const membership = await getAgentMembership(draft.userId, tx);
-      const { business, rosterAgentId } = membership;
       const packageCode =
         business === "hto" ? htoServiceCode : data.packageCode;
       assertSubmissionReady(data, business, offerClosingGifts);

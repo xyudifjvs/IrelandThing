@@ -1,3 +1,7 @@
+import {
+  serviceDisplayName,
+  weatherlyServiceName,
+} from "@weatherly/platform/handoff-contracts";
 import { serviceSettings } from "@weatherly/platform/service-settings";
 import { z } from "zod";
 import { prisma, type Prisma } from "@weatherly/db";
@@ -11,10 +15,11 @@ import {
 } from "./checkout-policy";
 
 export async function listCatalog() {
-  return prisma.catalogItem.findMany({
-    where: { code: { in: ["essentials", "complete", "full_listing"] } },
+  const items = await prisma.catalogItem.findMany({
+    where: { code: { in: ["complete"] } },
     orderBy: { priceCents: "asc" },
   });
+  return items.map((item) => ({ ...item, name: weatherlyServiceName }));
 }
 const pageOptions = z.object({
   cursor: z.string().optional(),
@@ -80,7 +85,15 @@ export async function listPayments(
       currency,
       createdAt,
       updatedAt,
-      snapshot: { name: paymentDetails(snapshot).name },
+      snapshot: {
+        name:
+          kind === "service"
+            ? serviceDisplayName(
+                matters.find((m) => m.id === matterId) ?? {},
+                String(paymentDetails(snapshot).name ?? ""),
+              )
+            : paymentDetails(snapshot).name,
+      },
       paidAt: savedPaidAt(details),
     }),
   );

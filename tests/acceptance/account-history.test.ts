@@ -1705,7 +1705,7 @@ describe("agent timeline mockup behavior", () => {
       ]),
     ).not.toMatch(/<p>|undefined/);
   });
-  it("matches the file business and current service level with collapsed loop instructions", () => {
+  it("keeps the HTO note unchanged and always uses the Weatherly compliance note with collapsed loop instructions", () => {
     const notice = (business: string, packageCode: string) =>
       renderToStaticMarkup(
         createElement(Notice, { business, packageCode, hasCompliance: true }),
@@ -1721,9 +1721,9 @@ describe("agent timeline mockup behavior", () => {
     expect(complete).toContain("How to add me to your loop");
     expect(complete).toContain("Transaction Coordinator");
     const essentials = notice("weatherly", "essentials");
-    expect(essentials).toContain("newly executed transaction documents");
-    expect(essentials).not.toContain("<details");
-    expect(essentials).not.toContain("click Submit for Review");
+    expect(essentials).toContain("Weatherly TC · Contract to Close + Compliance");
+    expect(essentials).toContain("<details");
+    expect(essentials).toContain("click Submit for Review");
   });
   it("keeps exact date text, uses the business-specific email in the permanent note", () => {
     const html = render([

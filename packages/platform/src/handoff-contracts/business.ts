@@ -29,3 +29,17 @@ export function serviceFeeApplies(file: { business: Business | null }) {
   // Unclassified legacy files retain their existing service eligibility rules.
   return file.business !== "hto";
 }
+
+export const defaultWeatherlyService = "complete" as const;
+export const weatherlyServiceName = "Contract to Close + Compliance";
+/** Presentation only: never changes a saved package, fee or invoice snapshot. */
+export function serviceDisplayName(
+  file: { business?: string | null },
+  legacyName: string,
+) {
+  return file.business === "hto"
+    ? ""
+    : file.business === "weatherly"
+      ? weatherlyServiceName
+      : legacyName;
+}

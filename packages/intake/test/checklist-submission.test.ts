@@ -913,7 +913,7 @@ describe("durable intake document batch submissions", () => {
     expect(replay.matter.details).toEqual({ priceCents: 62500 });
   });
 
-  it("requires a plain-service upload while allowing an identified compliance loop without a deep URL", async () => {
+  it("upgrades a retired Weatherly selection and accepts an identified compliance loop without a deep URL", async () => {
     const initial = {
       ...payload([], {}),
       packageCode: "essentials",
@@ -937,32 +937,7 @@ describe("durable intake document batch submissions", () => {
       expectedRevision: 1,
       payload: initial,
     });
-    await expect(
-      submitIntake(agent, created.id, {
-        expectedRevision: saved.revision,
-        idempotencyKey: `submit-${created.id}`,
-      }),
-    ).rejects.toMatchObject({ code: "CONTRACT_UPLOAD_REQUIRED", status: 422 });
-    expect(
-      (
-        await prisma.intakeDraft.findUniqueOrThrow({
-          where: { id: created.id },
-        })
-      ).status,
-    ).toBe("draft");
-    const compliance = {
-      ...initial,
-      packageCode: "complete",
-      referenceIntake: {
-        ...initial.referenceIntake,
-        variant: "buyer-compliance",
-        fields: { ...initial.referenceIntake.fields, service: "ctcc" },
-      },
-    };
-    const updated = await saveIntakeDraft(agent, created.id, {
-      expectedRevision: saved.revision,
-      payload: compliance,
-    });
+    const updated = saved;
     const result = await submitIntake(agent, created.id, {
       expectedRevision: updated.revision,
       idempotencyKey: `submit-${created.id}`,
@@ -1210,7 +1185,7 @@ describe("durable intake document batch submissions", () => {
         expectedRevision: 1,
         payload: invalidPartial,
       });
-      expect(savedPartial.payload).toEqual(invalidPartial);
+      expect(savedPartial.payload).toEqual({ ...invalidPartial, packageCode: "complete", referenceIntake: { ...invalidPartial.referenceIntake, variant: variant.startsWith("seller") ? "seller-compliance" : "buyer-compliance", fields: { ...invalidPartial.referenceIntake.fields, service: "ctcc" } } });
       const incomplete = await saveIntakeDraft(agent, created.id, {
         expectedRevision: savedPartial.revision,
         payload: {
@@ -1247,11 +1222,11 @@ describe("durable intake document batch submissions", () => {
         stage: "pending_review",
         details: {
           fileReview: { status: "pending" },
-          referenceIntake: reference,
+          referenceIntake: { ...reference, variant: variant.startsWith("seller") ? "seller-compliance" : "buyer-compliance", fields: { ...reference.fields, service: "ctcc" } },
         },
       });
       expect(result.submission.snapshot).toMatchObject({
-        referenceIntake: reference,
+        referenceIntake: { ...reference, variant: variant.startsWith("seller") ? "seller-compliance" : "buyer-compliance", fields: { ...reference.fields, service: "ctcc" } },
       });
       expect((await submitIntake(agent, created.id, input)).submission.id).toBe(
         result.submission.id,

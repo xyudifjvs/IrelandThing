@@ -112,12 +112,12 @@ function ReferenceForm({
   const allowed = !!actor && actor.role === "agent";
   const drafts = useData<Draft[]>(allowed ? "/api/v1/intake/drafts" : null);
   const root = useRef<HTMLDivElement>(null),
-    ref = useRef<ReferenceIntake>(blank("buyer")),
+    ref = useRef<ReferenceIntake>(blank("buyer-compliance")),
     draft = useRef<Draft | null>(null);
-  const [variant, setVariant] = useState<ReferenceVariant>("buyer"),
+  const [variant, setVariant] = useState<ReferenceVariant>("buyer-compliance"),
     [generation, setGeneration] = useState(0),
     [step, setStep] = useState(0);
-  const packageRef = useRef("essentials");
+  const packageRef = useRef("complete");
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [saved, setSaved] = useState(""),
@@ -157,6 +157,7 @@ function ReferenceForm({
     current.version = 2;
     current.step = step;
     current.fields.directContact = "copy_agent";
+    if (!homeTeamOhio) current.fields.service = "ctcc";
     if (homeTeamOhio) {
       delete current.fields.service;
       delete current.fields.loopAdded;
@@ -262,6 +263,21 @@ function ReferenceForm({
   useEffect(() => {
     if (!allowed || !root.current) return;
     const el = root.current;
+    const serviceCard = el
+      .querySelector<HTMLElement>('[name="service"]')
+      ?.closest<HTMLElement>(".card");
+    if (serviceCard) {
+      serviceCard.hidden = true;
+      serviceCard.style.display = "none";
+      if (!homeTeamOhio && !el.querySelector("[data-weatherly-service]")) {
+        const information = document.createElement("div");
+        information.className = "card";
+        information.dataset.weatherlyService = "";
+        information.innerHTML =
+          "<h2>Your service</h2><p>Contract to Close + Compliance · $515 per side</p>";
+        serviceCard.before(information);
+      }
+    }
     if (homeTeamOhio) {
       el.querySelector('[name="loopAdded"]')?.closest(".card")?.remove();
       el.querySelector(".loopremind")?.remove();
@@ -286,11 +302,10 @@ function ReferenceForm({
             ? requested.startsWith("seller")
               ? "seller-compliance"
               : "buyer-compliance"
-            : (requested as ReferenceVariant)
-          : ((side +
-              (homeTeamOhio || q.get("package") === "complete"
-                ? "-compliance"
-                : "")) as ReferenceVariant);
+            : requested.startsWith("seller")
+              ? "seller-compliance"
+              : "buyer-compliance"
+          : ((side + "-compliance") as ReferenceVariant);
       if (desired !== variant) {
         ref.current = blank(desired);
         setVariant(desired);
@@ -302,6 +317,7 @@ function ReferenceForm({
       ref.current.fields = readFields(el);
     }
     const fields = ref.current.fields;
+    if (!homeTeamOhio) fields.service = "ctcc";
     fields.directContact = "copy_agent";
     el.querySelector("#doneName")!.textContent =
       actor!.name.trim().split(/\s+/)[0] || "there";
@@ -526,7 +542,7 @@ function ReferenceForm({
     changed();
     const value = snapshot();
     if (el.name === "service" || el.name === "side") {
-      const compliance = homeTeamOhio ? true : value.fields.service === "ctcc";
+      const compliance = true;
       value.variant = (String(value.fields.side) +
         (compliance ? "-compliance" : "")) as ReferenceVariant;
       ref.current = value;
@@ -755,10 +771,9 @@ function ReferenceForm({
       if (old.buyerRel === "Engaged / partners") old.buyerRel = "Engaged";
     }
     ref.current.version = 2;
-    if (homeTeamOhio)
-      ref.current.variant = ref.current.variant.startsWith("seller")
-        ? "seller-compliance"
-        : "buyer-compliance";
+    ref.current.variant = ref.current.variant.startsWith("seller")
+      ? "seller-compliance"
+      : "buyer-compliance";
     packageRef.current = ref.current.variant.endsWith("compliance")
       ? "complete"
       : "essentials";

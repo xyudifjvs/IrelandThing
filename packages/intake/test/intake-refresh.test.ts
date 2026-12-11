@@ -173,7 +173,7 @@ it("protects saved drafts by owner, revision and submitted state when deleting",
     await expect(
       deleteIntakeDraft(actor, draft.id, { expectedRevision: 1 }),
     ).rejects.toMatchObject({ status: 409 });
-    expect((await draftFor(actor, draft.id)).payload).toEqual(draft.payload);
+    expect((await draftFor(actor, draft.id)).payload).toEqual({ packageCode: "complete", referenceIntake: { step: 3, fields: { notes: "Saved answer" } } });
     await prisma.intakeDraft.update({
       where: { id: draft.id },
       data: { status: "submitted" },

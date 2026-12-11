@@ -220,7 +220,7 @@ for (const business of ["weatherly", "hto"] as const)
         const result = await submitIntake(actor, draft.id, input);
         ids.push(result.matter.id);
         expect(result.submission.snapshot).toMatchObject({
-          gift: { requested: false }, complianceIncluded: compliance,
+          gift: { requested: false }, complianceIncluded: business === "weatherly" || compliance,
         });
         expect(
           (

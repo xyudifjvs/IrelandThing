@@ -1,5 +1,7 @@
 "use client";
 
+import { serviceDisplayName } from "@weatherly/platform/handoff-contracts";
+
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, FolderHeart } from "lucide-react";
@@ -21,6 +23,7 @@ type Transaction = {
   side: string;
   stage: string;
   packageCode: string;
+  business?: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -251,7 +254,17 @@ export function TransactionHistory({
                             </td>
                             <td data-label="Side / service">
                               {label(transaction.side)}
-                              <small>{label(transaction.packageCode)}</small>
+                              {serviceDisplayName(
+                                transaction,
+                                label(transaction.packageCode),
+                              ) && (
+                                <small>
+                                  {serviceDisplayName(
+                                    transaction,
+                                    label(transaction.packageCode),
+                                  )}
+                                </small>
+                              )}
                             </td>
                             <td data-label="Added">
                               {formatDate(transaction.createdAt)}

@@ -108,7 +108,7 @@ it("shows frozen terms and approved gifts under scoped authorization and paginat
     matterId: weatherlyId,
     propertyAddress: "1 Synthetic Lane",
     service: {
-      name: "Frozen Essentials",
+      name: "Contract to Close + Compliance",
       amountCents: 42500,
       currency: "USD",
       status: "due_at_closing",

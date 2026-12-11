@@ -1,4 +1,8 @@
-import { assertClosingGiftsOffered, serviceSettings } from "@weatherly/platform/service-settings";
+import { serviceDisplayName } from "@weatherly/platform/handoff-contracts";
+import {
+  assertClosingGiftsOffered,
+  serviceSettings,
+} from "@weatherly/platform/service-settings";
 import { z } from "zod";
 import { prisma, Prisma } from "@weatherly/db";
 import { HttpError, type Principal } from "@weatherly/platform";
@@ -301,11 +305,16 @@ export async function listAccountPayments(
             order.kind === "service" &&
             object(order.snapshot).noFeeIfTerminatedBeforeClosing === true,
           description:
-            typeof name === "string" && name.trim()
-              ? name
-              : order.kind === "gift"
-                ? "Closing gift"
-                : "Transaction coordination",
+            order.kind === "service"
+              ? serviceDisplayName(
+                  matter ?? {},
+                  typeof name === "string" ? name : "Transaction coordination",
+                )
+              : typeof name === "string" && name.trim()
+                ? name
+                : order.kind === "gift"
+                  ? "Closing gift"
+                  : "Transaction coordination",
           amountCents: order.amountCents,
           currency: order.currency,
           status: order.status,

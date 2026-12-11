@@ -1,3 +1,4 @@
+import { currentIntakeService } from "./service-policy";
 import { serviceSettings } from "@weatherly/platform/service-settings";
 import { getAgentMembership } from "@weatherly/identity/membership";
 import { Router } from "express";
@@ -100,11 +101,15 @@ export function createIntakeRouter({
         .object({ payload: z.record(z.string(), z.json()).default({}) })
         .strict()
         .parse(req.body);
+      const membership = await getAgentMembership(actor.id);
       res.status(201).json(
         await prisma.intakeDraft.create({
           data: {
             userId: actor.id,
-            payload: payload as Prisma.InputJsonValue,
+            payload: currentIntakeService(
+              payload,
+              membership.business,
+            ) as Prisma.InputJsonValue,
             status: "draft",
           },
         }),

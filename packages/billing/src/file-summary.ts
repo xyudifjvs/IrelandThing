@@ -1,3 +1,4 @@
+import { serviceDisplayName } from "@weatherly/platform/handoff-contracts";
 import { z } from "zod";
 import { prisma, Prisma } from "@weatherly/db";
 import { HttpError, type Principal } from "@weatherly/platform";
@@ -159,6 +160,8 @@ async function summarize(
           paidAt: null,
         };
     }
+    if (service)
+      service = { ...service, name: serviceDisplayName(file, service.name) };
     const giftRequest = giftByMatter.get(file.id);
     const giftOrder = current.find(
       (order) =>

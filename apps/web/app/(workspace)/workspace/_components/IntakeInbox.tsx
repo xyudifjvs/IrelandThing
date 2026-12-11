@@ -1,4 +1,6 @@
 "use client";
+
+import { serviceDisplayName } from "@weatherly/platform/handoff-contracts";
 import { useState } from "react";
 import Link from "next/link";
 import { useData, date, label } from "./data";
@@ -6,11 +8,17 @@ import s from "./workspace.module.css";
 export type IntakeReceipt = {
   id: string;
   userId: string;
+  business?: string | null;
   matterId: string;
   processedAt: string | null;
   createdAt: string;
   snapshot: Record<string, unknown>;
-  agent: { name: string; email: string; brokerage?: string | null; phone?: string | null } | null;
+  agent: {
+    name: string;
+    email: string;
+    brokerage?: string | null;
+    phone?: string | null;
+  } | null;
   agentSource?: "submitted" | "current_profile" | null;
   documents?: {
     id: string;
@@ -88,12 +96,31 @@ export default function IntakeInbox() {
                     {intake.agent?.name || "Submitting agent"} ·{" "}
                     {intake.agent?.email}
                     <br />
-                    {intake.snapshot.packageCode === "complete"
-                      ? "Contract to Close + Compliance"
-                      : intake.snapshot.packageCode === "essentials"
-                        ? "Contract to Close"
-                        : label(String(intake.snapshot.packageCode || ""))}{" "}
-                    · {label(String(intake.snapshot.side || ""))} · Submitted{" "}
+                    {serviceDisplayName(
+                      {
+                        business:
+                          intake.business ??
+                          String(intake.snapshot.business ?? ""),
+                      },
+                      intake.snapshot.packageCode === "complete"
+                        ? "Contract to Close + Compliance"
+                        : "Contract to Close",
+                    ) && (
+                      <>
+                        {serviceDisplayName(
+                          {
+                            business:
+                              intake.business ??
+                              String(intake.snapshot.business ?? ""),
+                          },
+                          intake.snapshot.packageCode === "complete"
+                            ? "Contract to Close + Compliance"
+                            : "Contract to Close",
+                        )}{" "}
+                        ·{" "}
+                      </>
+                    )}
+                    {label(String(intake.snapshot.side || ""))} · Submitted{" "}
                     {date(intake.createdAt)}
                   </p>
                 </div>

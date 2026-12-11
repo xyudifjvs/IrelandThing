@@ -44,7 +44,7 @@ export function ReviewFields({
                   event.target.value === "hto"
                     ? { business: "hto", packageCode: "hto_included" }
                     : event.target.value === "weatherly"
-                      ? { business: "weatherly", packageCode: "essentials" }
+                      ? { business: "weatherly", packageCode: "complete" }
                       : undefined,
                 )
               }

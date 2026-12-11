@@ -52,25 +52,11 @@ afterAll(async () => {
 });
 
 describe("Ireland's approved future service catalog", () => {
-  it("prices new requests at $425/$515 and keeps the exact server snapshot", async () => {
+  it("advertises only complete while retaining legacy admin pricing and exact unclassified snapshots", async () => {
     const catalog = await listCatalog();
-    expect(catalog).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          code: "essentials",
-          name: "Contract to Close",
-          priceCents: 42500,
-          approved: true,
-        }),
-        expect.objectContaining({
-          code: "complete",
-          name: "Contract to Close + Compliance",
-          priceCents: 51500,
-          approved: true,
-        }),
-        expect.objectContaining({ code: "full_listing", approved: false }),
-      ]),
-    );
+    expect(catalog).toEqual([
+      expect.objectContaining({ code: "complete", name: "Contract to Close + Compliance", priceCents: 51500, approved: true }),
+    ]);
     for (const [code, price, name] of [
       ["essentials", 42500, "Contract to Close"],
       ["complete", 51500, "Contract to Close + Compliance"],

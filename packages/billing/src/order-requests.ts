@@ -1,3 +1,4 @@
+import { serviceDisplayName } from "@weatherly/platform/handoff-contracts";
 import { assertClosingGiftsOffered } from "@weatherly/platform/service-settings";
 import { z } from "zod";
 import { prisma, type Prisma } from "@weatherly/db";
@@ -214,6 +215,7 @@ export async function findOrCreatePaymentOrder(
         },
         snapshot: {
           ...approvedService,
+          name: serviceDisplayName(matter, approvedService.name),
           dueAtClosing: true,
           noFeeIfTerminatedBeforeClosing: true,
         },

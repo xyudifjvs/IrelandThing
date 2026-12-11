@@ -151,7 +151,11 @@ export function AgentFile({ id }: { id: string }) {
                 replaces: file.id,
                 side: file.side || "buyer",
                 package:
-                  file.packageCode === "complete" ? "complete" : "essentials",
+                  file.business === "weatherly"
+                    ? "complete"
+                    : file.packageCode === "complete"
+                      ? "complete"
+                      : "essentials",
               })}`}
             >
               Start a linked replacement intake

@@ -33,6 +33,7 @@ export type Document = {
   createdAt?: string;
 };
 export type Matter = {
+  business?: string;
   id: string;
   title?: string;
   name?: string;
@@ -246,6 +247,8 @@ export function useAllMatters(enabled = true) {
 }
 
 export function serviceName(m: Matter) {
+  if (m.business === "hto") return "";
+  if (m.business === "weatherly") return "Contract to Close + Compliance";
   const snapshot = m.details?.serviceSnapshot;
   return snapshot &&
     typeof snapshot === "object" &&

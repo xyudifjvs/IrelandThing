@@ -94,7 +94,7 @@ export default function LegacyIntake({
   offerClosingGifts?: boolean;
 }) {
   const session = useData<Session>("/api/v1/session");
-  const [d, setD] = useState<Payload>(fresh);
+  const [d, setD] = useState<Payload>(() => homeTeamOhio ? fresh : { ...fresh, packageCode: "complete" });
   const [draft, setDraft] = useState<Draft | null>(null);
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -251,6 +251,7 @@ export default function LegacyIntake({
           ? x.payload.clients
           : [{ name: "" }],
       };
+      if (!homeTeamOhio) payload.packageCode = "complete";
       payloadRef.current = payload;
       setD(payload);
       contracts.clear();
@@ -286,11 +287,12 @@ export default function LegacyIntake({
       setInitialPayload({ ...fresh, side: "seller" });
   }, []);
   function setInitialPayload(payload: Payload) {
+    if (!homeTeamOhio) payload.packageCode = "complete";
     payloadRef.current = payload;
     setD(payload);
   }
   const update = (patch: Partial<Payload>) => {
-    const next = { ...payloadRef.current, ...patch };
+    const next = { ...payloadRef.current, ...patch, ...(!homeTeamOhio ? { packageCode: "complete" } : {}) };
     payloadRef.current = next;
     setD(next);
     setDirty(true);
@@ -484,7 +486,7 @@ export default function LegacyIntake({
           <p className={s.eyebrow}>Weatherly Transaction Co.</p>
           <h1>New transaction</h1>
           <p>
-            {homeTeamOhio ? "Enter the transaction details." : "Choose your service and enter the transaction details."}
+            {"Enter the transaction details."}
             {" "}You can save a draft and finish later.
           </p>
         </div>
@@ -606,9 +608,10 @@ export default function LegacyIntake({
           {step === 0 && (
             <>
               <h2 ref={heading} tabIndex={-1}>
-                {homeTeamOhio ? "Buyer or seller representation" : "Choose a service"}
+                {"Buyer or seller representation"}
               </h2>
-              {!homeTeamOhio && <>
+              {!homeTeamOhio && <p className={s.sub}>Contract to Close + Compliance · $515 per side</p>}
+              {!homeTeamOhio && <div hidden style={{ display: "none" }}>
               <p className={s.sub}>Choose the service that fits this transaction.</p>
               <div className={s.choices}>
                 {[
@@ -667,7 +670,7 @@ export default function LegacyIntake({
                   </label>
                 ))}
               </div>
-              </>}
+              </div>}
               <h3>Who do you represent?</h3>
               <div className={s.inline}>
                 {["buyer", "seller"].map((side) => (
@@ -1248,7 +1251,7 @@ export default function LegacyIntake({
                 {[
                   [
                     homeTeamOhio ? "Business" : "Service",
-                    homeTeamOhio ? `Home Team Ohio · ${d.side} side` : `${d.packageCode === "essentials" ? "Contract to Close · $425" : d.packageCode === "complete" ? "Contract to Close + Compliance · $515" : "Full Listing · Coming soon"} · ${d.side} side`,
+                    homeTeamOhio ? `Home Team Ohio · ${d.side} side` : `Contract to Close + Compliance · $515 per side · ${d.side} side`,
                   ],
                   ["Property", d.propertyAddress || "Not provided"],
                   ["Purchase", d.purchaseType],

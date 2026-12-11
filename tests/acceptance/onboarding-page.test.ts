@@ -23,7 +23,7 @@ describe("public onboarding connection choices", () => {
       "Sign & Get Started.",
     ]);
     expect(within(grid, "p").map(textContent)).toEqual([
-      "book your call.",
+      "Book your call.",
       "It arrives in your email.",
       "Sign the agreement, and you'll receive an invite to set up your Agent Portal.",
     ]);

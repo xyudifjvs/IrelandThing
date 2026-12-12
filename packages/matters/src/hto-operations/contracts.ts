@@ -55,6 +55,7 @@ const manualFields = {
   listedDate: civilDateSchema.nullable(),
   contractClosingDate: civilDateSchema.nullable().optional(),
   purchasePriceCents: htoPrice.nullable(),
+  listPriceCents: htoPrice.nullable().optional(),
 };
 export const manualClosingInput = z.object(manualFields).strict();
 export const manualClosingEdit = manualClosingInput.extend({
@@ -69,6 +70,7 @@ export const linkedClosingEdit = z
     clients: fileClientsInput.optional(),
     side: htoSide.optional(),
     purchasePriceCents: htoPrice.nullable().optional(),
+    listPriceCents: htoPrice.nullable().optional(),
   })
   .strict();
 
@@ -114,6 +116,7 @@ export type HtoClosingRow = {
   listedDate: string | null;
   purchasePriceCents: number | null;
   previousPriceCents: number | null;
+  listPriceCents?: number | null;
   match: null | {
     key: string;
     candidates: {

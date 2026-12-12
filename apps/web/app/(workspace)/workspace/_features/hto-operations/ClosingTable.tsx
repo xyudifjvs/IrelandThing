@@ -112,9 +112,18 @@ export function ClosingTable({
                 <td>{row.side === "buyer" ? "Buyer" : "Seller"}</td>
                 <td>{closingDateText(row)}</td>
                 <td className={s.money}>
-                  {row.purchasePriceCents == null
-                    ? "—"
-                    : formatCents(row.purchasePriceCents)}
+                  {row.purchasePriceCents != null ? (
+                    formatCents(row.purchasePriceCents)
+                  ) : !readOnly &&
+                    row.status === "active_listing" &&
+                    row.listPriceCents != null ? (
+                    <>
+                      {formatCents(row.listPriceCents)}{" "}
+                      <span className={s.listLabel}>List</span>
+                    </>
+                  ) : (
+                    "—"
+                  )}
                   {row.previousPriceCents != null && (
                     <span className={s.detail}>
                       was {formatCents(row.previousPriceCents)}

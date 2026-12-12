@@ -138,6 +138,7 @@ function projectRow(
       checklistCloseDateText,
       actualCloseDate,
       listedDate: null,
+      listPriceCents: decimalCents(row.listPriceCents),
       purchasePriceCents:
         status === "active_listing"
           ? null
@@ -172,6 +173,7 @@ function projectRow(
     checklistCloseDate: row.manualContractClosingDate,
     actualCloseDate: row.manualStatus === "closed" ? row.manualCloseDate : null,
     listedDate: row.manualListedDate,
+    listPriceCents: decimalCents(row.listPriceCents),
     purchasePriceCents: listing ? null : decimalCents(row.manualPriceCents),
     previousPriceCents: listing ? null : previousPriceCents,
     match: null,

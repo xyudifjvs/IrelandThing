@@ -57,6 +57,7 @@ export function ClosingFactsForm({
   );
   const [listed, setListed] = useState(row?.listedDate ?? "");
   const [price, setPrice] = useState(priceField(row?.purchasePriceCents));
+  const [listPrice, setListPrice] = useState(priceField(row?.listPriceCents));
   const [addressEdited, setAddressEdited] = useState(false);
   const [clientsEdited, setClientsEdited] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -130,11 +131,14 @@ export function ClosingFactsForm({
         }),
       );
       const purchasePriceCents = listing ? null : readPrice(price);
+      const listPriceCents = readPrice(listPrice);
       if (row?.matterId && row.matterRevision != null) {
         const facts: Omit<LinkedClosingEdit, "expectedRevision"> = {};
         if ((row.agentRosterId ?? "") !== agent)
           facts.agentRosterId = agent || null;
         if (row.side !== side) facts.side = side;
+        if ((row.listPriceCents ?? null) !== listPriceCents)
+          facts.listPriceCents = listPriceCents;
         if (!listing && row.purchasePriceCents !== purchasePriceCents)
           facts.purchasePriceCents = purchasePriceCents;
         if (addressEdited) {
@@ -159,6 +163,7 @@ export function ClosingFactsForm({
           contractClosingDate: contractClosing || null,
           listedDate: listed || null,
           purchasePriceCents,
+          listPriceCents,
         };
         if (row)
           await mutate(
@@ -260,16 +265,22 @@ export function ClosingFactsForm({
             />
           </label>
         )}
-        {!listing && (
-          <label>
-            {status === "closed" ? "Sale price (USD)" : "Contract price (USD)"}
-            <input
-              inputMode="decimal"
-              value={price}
-              onChange={(event) => setPrice(event.target.value)}
-            />
-          </label>
-        )}
+        <label>
+          {listing
+            ? "List price (USD)"
+            : status === "closed"
+              ? "Sale price (USD)"
+              : "Contract price (USD)"}
+          <input
+            inputMode="decimal"
+            value={listing ? listPrice : price}
+            onChange={(event) =>
+              listing
+                ? setListPrice(event.target.value)
+                : setPrice(event.target.value)
+            }
+          />
+        </label>
       </div>
       <fieldset className={s.fieldset}>
         <legend>Property</legend>

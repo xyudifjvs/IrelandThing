@@ -996,6 +996,7 @@ model HtoClosing {
   manualContractClosingDate String?
   manualListedDate      String?
   manualPriceCents      Decimal?     @db.Decimal(16, 0)
+  listPriceCents        Decimal?     @db.Decimal(16, 0)
   matchKey              String?
   revision              Int          @default(1)
   createdAt             DateTime     @default(now())

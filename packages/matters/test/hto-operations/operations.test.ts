@@ -26,12 +26,14 @@ import {
 } from "../../src/hto-operations";
 import {
   resolveHtoMatch,
+  updateLinkedClosing,
   type UpdateLinkedFileFacts,
 } from "../../src/hto-operations/linked";
 import {
   addManualClosing,
   updateManualClosing,
 } from "../../src/hto-operations/manual";
+import { updateFileFacts } from "../../src/commands/file-facts";
 import { listHtoOperations } from "../../src/hto-operations/queries";
 
 const token = `hto-${randomUUID()}`;
@@ -202,6 +204,97 @@ afterAll(async () => {
 });
 
 describe("HTO operations", () => {
+  it("stores list price separately, preserves it on status changes and old-tab saves, and excludes it from totals", async () => {
+    const parts = address();
+    const input = { ...manualInput(parts), listPriceCents: 35_000_000 };
+    const added = await addManualClosing(actor, input);
+    expect((await view()).rows[0]).toMatchObject({
+      id: added.id,
+      listPriceCents: 35_000_000,
+      purchasePriceCents: null,
+    });
+    expect((await view()).totals.closedVolumeCents).toBe("0");
+    const contracted = await updateManualClosing(actor, added.id, {
+      ...manualInput(parts, "under_contract"),
+      expectedRevision: added.revision,
+      purchasePriceCents: 34_000_000,
+    });
+    expect((await view()).rows[0]).toMatchObject({
+      listPriceCents: 35_000_000,
+      purchasePriceCents: 34_000_000,
+    });
+    await updateManualClosing(actor, added.id, {
+      ...manualInput(parts, "closed"),
+      expectedRevision: contracted.revision,
+      closeDate: "2025-12-22",
+      purchasePriceCents: 34_000_000,
+    });
+    await addManualClosing(actor, {
+      ...manualInput(address(), "closed"),
+      listPriceCents: 99_000_000,
+      closeDate: "2025-12-22",
+      purchasePriceCents: null,
+    });
+    const result = await view();
+    expect(result.totals.closedVolumeCents).toBe("34000000");
+    expect(
+      result.byAgent.find((a) => a.id === rosterId)?.closedVolumeCents,
+    ).toBe("34000000");
+    expect(
+      (
+        await prisma.htoClosing.findUniqueOrThrow({ where: { id: added.id } })
+      ).listPriceCents?.toNumber(),
+    ).toBe(35_000_000);
+    await expect(
+      addManualClosing(actor, { ...input, listPriceCents: -1 }),
+    ).rejects.toThrow();
+  });
+
+  it("retains list price when a listing links to a file and keeps linked list-price edits out of contract facts", async () => {
+    const parts = address();
+    const listing = await addManualClosing(actor, {
+      ...manualInput(parts),
+      listPriceCents: 35_000_000,
+    });
+    const canonical = await file(parts, { seedDates: true });
+    await synchronize(canonical.id);
+    const linked = (await view()).rows.find((r) => r.id === listing.id)!;
+    expect(linked).toMatchObject({
+      matterId: canonical.id,
+      listPriceCents: 35_000_000,
+      purchasePriceCents: 25_500_032,
+    });
+    await updateLinkedClosing(
+      actor,
+      linked.id,
+      {
+        expectedRevision: linked.matterRevision,
+        listPriceCents: 36_000_000,
+      },
+      updateFileFacts,
+    );
+    expect((await view()).rows.find((r) => r.id === listing.id)).toMatchObject({
+      listPriceCents: 36_000_000,
+      purchasePriceCents: 25_500_032,
+    });
+    expect(
+      (
+        await prisma.matter.findUniqueOrThrow({ where: { id: canonical.id } })
+      ).purchasePriceCents?.toNumber(),
+    ).toBe(25_500_032);
+    await expect(
+      updateLinkedClosing(
+        actor,
+        linked.id,
+        {
+          expectedRevision: linked.matterRevision,
+          listPriceCents: 37_000_000,
+        },
+        updateFileFacts,
+      ),
+    ).rejects.toMatchObject({ code: "REVISION_CONFLICT" });
+  });
+
   it("validates the HTO roster and edits standalone rows with no transaction writes", async () => {
     const parts = address();
     const before = await prisma.matter.count({

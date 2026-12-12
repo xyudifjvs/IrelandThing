@@ -231,13 +231,52 @@ export async function updateLinkedClosing(
       "HTO_ADDRESS_CONFLICT",
       "The property address must match its street, city, state and ZIP.",
     );
-  return withLinkedClosing(actor, id, async (tx, _row, matter) => {
+  return withLinkedClosing(actor, id, async (tx, row, matter) => {
     if (
       input.agentRosterId !== undefined &&
       input.agentRosterId !== matter.agentRosterId
     )
       await requireHtoTeamMember(tx, input.agentRosterId);
-    return updateFileFacts(tx, actor, matter.id, input);
+    const { listPriceCents, ...fileFacts } = input;
+    const hasFileFacts = Object.entries(fileFacts).some(
+      ([key, value]) => key !== "expectedRevision" && value !== undefined,
+    );
+    let result;
+    if (hasFileFacts || listPriceCents === undefined) {
+      result = await updateFileFacts(tx, actor, matter.id, fileFacts);
+    } else {
+      if (matter.revision !== input.expectedRevision)
+        throw new HttpError(
+          409,
+          "REVISION_CONFLICT",
+          "This file changed; refresh before saving.",
+        );
+      const updated = await tx.matter.update({
+        where: { id: matter.id },
+        data: { revision: { increment: 1 } },
+        select: { revision: true },
+      });
+      result = { matterId: matter.id, revision: updated.revision };
+    }
+    if (listPriceCents !== undefined) {
+      await tx.htoClosing.update({
+        where: { id },
+        data: { listPriceCents, revision: { increment: 1 } },
+      });
+      await audit(
+        tx,
+        actor,
+        "hto.list_price_changed",
+        "HtoClosing",
+        id,
+        matter.id,
+        {
+          previousListPriceCents: decimalCents(row.listPriceCents),
+          listPriceCents,
+        },
+      );
+    }
+    return result;
   });
 }
 

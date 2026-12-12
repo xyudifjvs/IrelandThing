@@ -39,6 +39,9 @@ function manualData(input: z.infer<typeof manualClosingInput>) {
       ? { manualContractClosingDate: contractDate }
       : {}),
     manualListedDate: input.listedDate,
+    ...(input.listPriceCents !== undefined
+      ? { listPriceCents: input.listPriceCents }
+      : {}),
     manualPriceCents: listing ? null : input.purchasePriceCents,
     matchKey: exactAddressKey(propertyAddress),
   };

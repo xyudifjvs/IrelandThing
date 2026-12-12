@@ -101,6 +101,7 @@ function AgentProfile({
     ["Invited", agent.invitation?.createdAt],
     ["Active", agent.phase === "active" ? agent.phaseOn : null],
   ];
+  const signupSteps = agent.business === "hto" ? steps.slice(-2) : steps;
 
   async function materialize() {
     if (!agent.source) return agent;
@@ -197,26 +198,25 @@ function AgentProfile({
       />
       <section className={styles.detailSection}>
         <h3>Sign-up</h3>
-        {agent.business === "hto" ? (
+        {agent.business === "hto" && (
           <p>Team member · No service agreement or fee needed</p>
-        ) : (
-          <ol className={styles.steps}>
-            {steps.map(([step, date]) => (
-              <li key={step ?? ""}>
-                <span
-                  aria-hidden
-                  className={date ? styles.stepComplete : styles.stepPending}
-                >
-                  {date ? "✓" : ""}
-                </span>
-                <span>
-                  {step}
-                  {date && <small>{rosterDate(date)}</small>}
-                </span>
-              </li>
-            ))}
-          </ol>
         )}
+        <ol className={styles.steps}>
+          {signupSteps.map(([step, date]) => (
+            <li key={step ?? ""}>
+              <span
+                aria-hidden
+                className={date ? styles.stepComplete : styles.stepPending}
+              >
+                {date ? "✓" : ""}
+              </span>
+              <span>
+                {step}
+                {date && <small>{rosterDate(date)}</small>}
+              </span>
+            </li>
+          ))}
+        </ol>
         {agent.phase === "access_revoked" && <p>Portal access disabled.</p>}
         {agent.phase === "access_revoked" && agent.portalUserId && (
           <button

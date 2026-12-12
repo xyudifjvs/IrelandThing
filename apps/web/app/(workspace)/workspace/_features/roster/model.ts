@@ -106,7 +106,10 @@ export function nextRosterAction(
       return { kind: "invite", label: "Resend invite" };
     case "team_member":
       return agent.email && !agent.hasAccount
-        ? { kind: "invite", label: "Send portal invite" }
+        ? {
+            kind: "invite",
+            label: agent.invitation ? "Resend invite" : "Send portal invite",
+          }
         : null;
     default:
       return null;

@@ -14,6 +14,7 @@ import {
 import type { Principal } from "@weatherly/platform";
 import { createInquiry, createOnboardingRouter } from "../src";
 import { processCalendlyDelivery } from "../src/calendly";
+import { nextRosterAction } from "../../../apps/web/app/(workspace)/workspace/_features/roster/model";
 
 const key = randomUUID();
 const password = "Synthetic-Roster-2026!";
@@ -129,6 +130,8 @@ it("binds only the invited HTO account, preserves file business, and keeps the W
     })
     .expect(201);
   rows.rosterId = created.body.id;
+  const uninvited = await request(coordinator).get(`/onboarding/roster/${created.body.id}`).expect(200);
+  expect(nextRosterAction(uninvited.body)?.label).toBe("Send portal invite");
   const invitation = {
     email: agentEmail,
     role: "agent",
@@ -142,6 +145,14 @@ it("binds only the invited HTO account, preserves file business, and keeps the W
     .post("/identity/invitations")
     .send(invitation)
     .expect(201);
+  // Reopening the panel reloads this persisted record, not the send button's local state.
+  for (let reopen = 0; reopen < 2; reopen++) {
+    const reopened = await request(coordinator).get(`/onboarding/roster/${created.body.id}`).expect(200);
+    expect(reopened.body.phase).toBe("team_member");
+    expect(reopened.body.invitation.createdAt).toBeTruthy();
+    expect(reopened.body.agreementHistory).toEqual([]);
+    expect(nextRosterAction(reopened.body)?.label).toBe("Resend invite");
+  }
   const second = await request(coordinator)
     .post("/identity/invitations")
     .send(invitation)
@@ -168,6 +179,10 @@ it("binds only the invited HTO account, preserves file business, and keeps the W
     rosterAgentId: created.body.id,
   });
   expect(await prisma.account.count({ where: { userId: user.id } })).toBe(1);
+  const active = await request(coordinator).get(`/onboarding/roster/${created.body.id}`).expect(200);
+  expect(active.body.phase).toBe("active");
+  expect(active.body.phaseOn).toBeTruthy();
+  expect(nextRosterAction(active.body)).toBeNull();
 
   const signedIn = await request(authenticated)
     .post("/api/auth/sign-in/email")

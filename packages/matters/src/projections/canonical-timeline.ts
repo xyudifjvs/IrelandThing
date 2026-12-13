@@ -5,6 +5,7 @@ import { agentChecklistMoney } from "./agent-checklist-money";
 import {
   selectClientTimeline,
   clientDateLabel,
+  clientTimelineItemVisible,
 } from "./client-timeline-layout";
 
 type PortalTask = Pick<
@@ -41,7 +42,9 @@ export function canonicalPortalTimeline(
       (task) =>
         task.stepKey != null &&
         audienceAllows(task.visibility, role) &&
-        (role !== "client" || task.status !== "not_applicable"),
+        (role !== "client" ||
+          (task.status !== "not_applicable" &&
+            clientTimelineItemVisible(task, context.details))),
     )
     .map(
       (

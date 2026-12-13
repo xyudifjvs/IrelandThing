@@ -83,6 +83,26 @@ export function clientStepKey(task: {
   );
 }
 
+/** Hide only the client presentation; saved checklist state and other audiences stay intact. */
+export function clientTimelineItemVisible(
+  item: { title?: string; label?: string; stepKey?: string | null },
+  fileDetails: unknown,
+) {
+  const details =
+    fileDetails &&
+    typeof fileDetails === "object" &&
+    !Array.isArray(fileDetails)
+      ? (fileDetails as Record<string, unknown>)
+      : {};
+  return !(
+    details.purchaseType === "cash" &&
+    clientStepKey({
+      title: item.title ?? item.label ?? "",
+      stepKey: item.stepKey,
+    }) === "clear_to_close"
+  );
+}
+
 /** Keep audience-approved custom steps after the standard client sequence. */
 export function selectClientTimeline<
   T extends { stepKey?: string | null; title: string },

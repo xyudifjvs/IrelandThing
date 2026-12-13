@@ -1,3 +1,4 @@
+import { canonicalPortalTimeline } from "../../packages/matters/src/projections/canonical-timeline";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import express from "express";
@@ -1371,6 +1372,74 @@ describe("portal not-needed grouping and shared contact details", () => {
 });
 
 describe("client timeline mockup behavior", () => {
+  it.each(["pending", "completed"])(
+    "excludes cash Clear to Close with status %s from client progress",
+    (status) => {
+      const source = [
+        {
+          id: "inspections",
+          stepKey: "inspections",
+          title: "Inspections",
+          status: "completed",
+          visibility: "client",
+          dueDate: null,
+          dueAt: null,
+          dateRule: null,
+          details: {},
+        },
+        {
+          id: "clear_to_close",
+          stepKey: "clear_to_close",
+          title: "Clear to Close",
+          status,
+          visibility: "client",
+          dueDate: null,
+          dueAt: null,
+          dateRule: null,
+          details: {},
+        },
+        {
+          id: "closing",
+          stepKey: "closing",
+          title: "Closing",
+          status: "pending",
+          visibility: "client",
+          dueDate: null,
+          dueAt: null,
+          dateRule: null,
+          details: {},
+        },
+      ];
+      const render = (purchaseType: string) =>
+        renderToStaticMarkup(
+          createElement(ClientFile, {
+            file: {
+              id: "cash-progress",
+              propertyAddress: "Synthetic Lane",
+              stage: "under_contract",
+              side: "buyer",
+              tasks: canonicalPortalTimeline(source, "client", {
+                side: "buyer",
+                details: { purchaseType },
+              }).map((task) => ({
+                ...task,
+                dueAt: task.dueAt?.toISOString() ?? null,
+              })),
+            },
+          }),
+        );
+      const cash = render("cash");
+      expect(cash).not.toContain("Clear to Close");
+      expect(cash).toContain('aria-label="Timeline progress" value="1" max="2"');
+      expect(cash).toContain("1 of 2 steps complete");
+      const financed = render("financed");
+      expect(financed).toContain("Clear to Close");
+      expect(financed).toContain(
+        `aria-label="Timeline progress" value="${status === "completed" ? 2 : 1}" max="3"`,
+      );
+    },
+  );
+
   const render = (
     side: string,
     tasks: PortalFile["tasks"],

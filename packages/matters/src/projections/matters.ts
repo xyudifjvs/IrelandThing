@@ -9,7 +9,10 @@ import { approvedWorkflowTaskDates } from "../rules";
 import { projectTaskFields, agentMatterDetails } from "./task-fields";
 import { portalCoordinatorEmail } from "./coordinator-contact";
 import { canonicalPortalTimeline } from "./canonical-timeline";
-import { legacyClientPresentation } from "./client-timeline-layout";
+import {
+  legacyClientPresentation,
+  clientTimelineItemVisible,
+} from "./client-timeline-layout";
 import { agentChecklistMoney } from "./agent-checklist-money";
 import { documentAudienceWhere } from "./document-audience";
 import { peopleAudienceWhere, portalPersonSelect } from "../people/projection";
@@ -189,7 +192,11 @@ export async function listMatters(
                   details: m.details,
                 })
               : m.tasks
-                  .filter(({ status }) => status !== "not_applicable")
+                  .filter(
+                    (task) =>
+                      task.status !== "not_applicable" &&
+                      clientTimelineItemVisible(task, m.details),
+                  )
                   .map(({ details, note: _note, ...t }, position) => ({
                     ...t,
                     ...legacyClientPresentation(
@@ -198,9 +205,9 @@ export async function listMatters(
                     ),
                     position,
                   })),
-          deadlines: m.deadlines.map(
-            ({ details: _, sourceDocumentId: __, ...d }) => d,
-          ),
+          deadlines: m.deadlines
+            .filter((deadline) => clientTimelineItemVisible(deadline, m.details))
+            .map(({ details: _, sourceDocumentId: __, ...d }) => d),
         }))
     : actor.role === "agent"
       ? projected.map((matter) => ({
@@ -385,7 +392,11 @@ export async function getMatter(actor: Principal, id: string) {
       updatedAt: matter.updatedAt,
       closedOn: portalClosedDate(matter, matter.tasks, "client"),
       tasks: matter.tasks
-        .filter(({ status }) => status !== "not_applicable")
+        .filter(
+          (task) =>
+            task.status !== "not_applicable" &&
+            clientTimelineItemVisible(task, matter.details),
+        )
         .map((task, position) => {
           const { details, note: _note, ...t } = projectTaskFields(task);
           return {
@@ -398,7 +409,11 @@ export async function getMatter(actor: Principal, id: string) {
           };
         }),
       deadlines: matter.deadlines
-        .filter((d) => d.status === "confirmed")
+        .filter(
+          (d) =>
+            d.status === "confirmed" &&
+            clientTimelineItemVisible(d, matter.details),
+        )
         .map(({ details: _, sourceDocumentId: __, ...d }) => d),
       notes: [],
       documents: matter.documents

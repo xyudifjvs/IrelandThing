@@ -229,6 +229,131 @@ afterAll(async () => {
 });
 
 describe("canonical client checklist sharing", () => {
+  it.each([
+    { version: null, business: "hto" },
+    { version: 1, business: "hto" },
+    { version: null, business: "weatherly" },
+    { version: 1, business: "weatherly" },
+  ] as const)(
+    "filters cash Clear to Close from every client route for $business checklist $version without changing stored tasks",
+    async ({ version, business }) => {
+      const matter = await fixture();
+      await prisma.matter.update({
+        where: { id: matter.id },
+        data: {
+          checklistVersion: version,
+          business,
+          details: { purchaseType: "cash" },
+        },
+      });
+      const ctc = await prisma.task.create({
+        data: {
+          matterId: matter.id,
+          title: "Clear to Close",
+          stepKey: version === null ? null : "clear_to_close",
+          visibility: "client",
+          status: "pending",
+          dueDate: "2026-12-09",
+          dueAt: new Date("2026-12-09T17:00:00Z"),
+          actualDate: "2026-12-10",
+          details: { note: "Keep this saved note" },
+          position: 10,
+        },
+      });
+      await prisma.task.create({
+        data: {
+          matterId: matter.id,
+          title: "Closing",
+          stepKey: version === null ? null : "closing",
+          visibility: "client",
+          status: "pending",
+          position: 11,
+        },
+      });
+      await prisma.deadline.create({
+        data: {
+          matterId: matter.id,
+          label: "Clear to Close",
+          date: "2026-12-09",
+          status: "confirmed",
+          details: { visibility: "client" },
+        },
+      });
+      const token = tokenFrom(
+        await createChecklistShare(actors.owner, matter.id),
+      );
+      for (const status of ["pending", "completed"]) {
+        await prisma.task.update({ where: { id: ctc.id }, data: { status } });
+        const before = await prisma.task.findMany({
+          where: { matterId: matter.id },
+          orderBy: { id: "asc" },
+        });
+        const beforeDates = await prisma.deadline.findMany({
+          where: { matterId: matter.id },
+          orderBy: { id: "asc" },
+        });
+        const publicView = await getPublicChecklist(token);
+        const client = await getMatter(actors.client, matter.id);
+        const listed = (await listMatters(actors.client)).find(
+          (row) => row.id === matter.id,
+        )!;
+        for (const result of [publicView, client, listed]) {
+          expect(
+            result.tasks.some(
+              (task) => task.id === ctc.id || task.title === "Clear to Close",
+            ),
+          ).toBe(false);
+          expect(
+            result.deadlines.some(
+              (deadline) => deadline.label === "Clear to Close",
+            ),
+          ).toBe(false);
+        }
+        for (const actor of [actors.owner, actors.agent]) {
+          expect(
+            (await getMatter(actor, matter.id)).tasks.find(
+              (task) => task.id === ctc.id,
+            )?.status,
+          ).toBe(status);
+        }
+        expect(
+          await prisma.task.findMany({
+            where: { matterId: matter.id },
+            orderBy: { id: "asc" },
+          }),
+        ).toEqual(before);
+        expect(
+          await prisma.deadline.findMany({
+            where: { matterId: matter.id },
+            orderBy: { id: "asc" },
+          }),
+        ).toEqual(beforeDates);
+      }
+      await prisma.matter.update({
+        where: { id: matter.id },
+        data: { details: { purchaseType: "financed" } },
+      });
+      for (const result of [
+        await getPublicChecklist(token),
+        await getMatter(actors.client, matter.id),
+        (await listMatters(actors.client)).find((row) => row.id === matter.id)!,
+      ]) {
+        expect(result.tasks.find((task) => task.id === ctc.id)?.status).toBe(
+          "completed",
+        );
+      }
+      await prisma.matter.update({
+        where: { id: matter.id },
+        data: { details: { purchaseType: "cash" } },
+      });
+      expect(
+        (await getPublicChecklist(token)).tasks.some(
+          (task) => task.id === ctc.id,
+        ),
+      ).toBe(false);
+    },
+  );
+
   it("returns a fragment-only 256-bit secret once and persists no bearer material in metadata/audit", async () => {
     const matter = await fixture();
     const share = await createChecklistShare(actors.owner, matter.id);

@@ -230,3 +230,33 @@ it("shares EMD and warranty money lines with agents only, using the same saved s
     }),
   ).toEqual({ moneyLine: "HSP" });
 });
+
+it.each(["buyer", "seller"] as const)(
+  "hides cash Clear to Close only for clients on the %s timeline, without changing saved steps",
+  (side) => {
+    for (const status of ["pending", "completed", "signed"]) {
+      const source = rows(side, true);
+      source.find((task) => task.stepKey === "clear_to_close")!.status = status;
+      const before = JSON.stringify(source);
+      const context = { side, details: { purchaseType: "cash" } };
+      const client = canonicalPortalTimeline(source, "client", context);
+      expect(client.some((task) => task.stepKey === "clear_to_close")).toBe(
+        false,
+      );
+      expect(
+        canonicalPortalTimeline(source, "agent", context).find(
+          (task) => task.stepKey === "clear_to_close",
+        )?.status,
+      ).toBe(status);
+      for (const purchaseType of ["financed", null, undefined]) {
+        expect(
+          canonicalPortalTimeline(source, "client", {
+            side,
+            details: { purchaseType },
+          }).find((task) => task.stepKey === "clear_to_close")?.status,
+        ).toBe(status);
+      }
+      expect(JSON.stringify(source)).toBe(before);
+    }
+  },
+);

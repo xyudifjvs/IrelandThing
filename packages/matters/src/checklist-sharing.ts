@@ -24,7 +24,10 @@ import {
 } from "./projections/deadline-fields";
 import { fileReviewPending } from "./file-review";
 import { canonicalPortalTimeline } from "./projections/canonical-timeline";
-import { legacyClientPresentation } from "./projections/client-timeline-layout";
+import {
+  legacyClientPresentation,
+  clientTimelineItemVisible,
+} from "./projections/client-timeline-layout";
 import {
   documentAudienceWhere,
   portalDocumentSelect,
@@ -406,6 +409,7 @@ export async function getPublicChecklist(token: string) {
         .filter(
           (task) =>
             task.status !== "not_applicable" &&
+            clientTimelineItemVisible(task, details) &&
             audienceAllows(task.visibility, "client"),
         )
         .map(dates.task);
@@ -447,7 +451,10 @@ export async function getPublicChecklist(token: string) {
         clientRequests: sharedTasks.filter((task) => requestIds.has(task.id)),
         deadlines: dates.deadlines
           .filter(
-            (deadline) => deadline.status === "confirmed" && deadline.date,
+            (deadline) =>
+              deadline.status === "confirmed" &&
+              deadline.date &&
+              clientTimelineItemVisible(deadline, details),
           )
           .map(({ id, label, date }) => ({ id, label, date })),
         documents,

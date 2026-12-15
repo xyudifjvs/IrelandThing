@@ -1,3 +1,4 @@
+import { dateDisplayWording } from "../../../../../../packages/matters/src/checklist/display";
 import {
   clientStepKey,
   selectClientTimeline,
@@ -141,7 +142,7 @@ export function appointment(task: PortalTask) {
 
 /** The API supplies exact display wording or a client-specific By date label. */
 export function clientStepDate(task: PortalTask) {
-  if (task.dateLabel) return task.dateLabel;
+  if (task.dateLabel) return dateDisplayWording(task.dateLabel);
   const match = task.dueDate?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   return match
     ? `By ${Number(match[2])}/${Number(match[3])}/${match[1].slice(-2)}`
@@ -236,21 +237,35 @@ export function portalTimelineOrder(tasks: readonly PortalTask[]) {
   ];
 }
 
+/** Select from this portal's visible timeline; Closing and Possession wait for earlier work. */
 export function nextDatedSteps(tasks: readonly PortalTask[] = []) {
-  const open = tasks.filter(
-    (task) => realDueDate(task) && !completed(task) && !notNeeded(task),
-  );
-  const firstDate = open.map((task) => realDueDate(task)!).sort()[0];
+  const rows = portalTimelineOrder(tasks);
+  const unfinished = (task: PortalTask) => !completed(task) && !notNeeded(task);
+  const open = rows.filter(unfinished);
+  const dated = rows.filter((task, index) => {
+    if (!unfinished(task) || !realDueDate(task)) return false;
+    const key = clientStepKey(task);
+    return (
+      !["closing", "possession"].includes(key || "") ||
+      !rows.slice(0, index).some(unfinished)
+    );
+  });
+  const firstDate = dated.map((task) => realDueDate(task)!).sort()[0];
   return firstDate
-    ? open.filter((task) => realDueDate(task) === firstDate)
-    : [];
+    ? dated.filter((task) => realDueDate(task) === firstDate)
+    : open.slice(0, 1);
+}
+
+/** Keep saved display text; undated update milestones still have useful next-step wording. */
+export function nextStepDate(task: PortalTask) {
+  return clientStepDate(task) || clientStepDetail(task);
 }
 
 export function clientStepDetail(task: PortalTask, side?: string) {
   const key = clientStepKey(task);
   return !completed(task) &&
     ["appraisal_ordered", "appraisal", "clear_to_close"].includes(key || "")
-    ? "We'll update you"
+    ? "Update to come"
     : clientStepDate(task);
 }
 
@@ -357,7 +372,7 @@ export function agentStepDetail(task: PortalTask) {
   const key = clientStepKey(task);
   return !completed(task) &&
     ["appraisal_ordered", "appraisal", "clear_to_close"].includes(key || "")
-    ? "We'll update you"
+    ? "Update to come"
     : clientStepDate(task);
 }
 export function agentShowsAppointment(task: PortalTask) {

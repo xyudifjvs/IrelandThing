@@ -1,3 +1,4 @@
+import { dateDisplayWording } from "../checklist/display";
 /** Client presentation only. The coordinator checklist and email sources stay intact. */
 export function clientTimelineLayout(side?: string) {
   return side === "seller"
@@ -144,7 +145,7 @@ export function clientDateLabel(task: {
       ? (task.details as Record<string, unknown>)
       : {};
   if (typeof data.dateWording === "string" && data.dateWording.trim())
-    return data.dateWording;
+    return dateDisplayWording(data.dateWording);
   const match = task.dueDate?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   return match
     ? `By ${Number(match[2])}/${Number(match[3])}/${match[1].slice(-2)}`

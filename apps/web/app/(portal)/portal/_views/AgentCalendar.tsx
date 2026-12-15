@@ -231,6 +231,9 @@ export function CalendarWorkspace({ team = false }: { team?: boolean }) {
             <CalendarDetails item={selected} team={team} />
             <section className={c.panel} aria-label="Next 7 days">
               <h2>Next 7 days</h2>
+              <p className={c.milestoneNote}>
+                Milestones without a set date appear on each file's timeline.
+              </p>
               {query.loading ? (
                 <p role="status">Loading upcoming dates…</p>
               ) : query.data?.next7.length ? (

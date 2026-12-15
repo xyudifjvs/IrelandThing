@@ -1517,7 +1517,7 @@ describe("client timeline mockup behavior", () => {
             appointmentAt: "2026-09-08T15:00:00Z",
           }),
         ]);
-        expect(html).toContain("We&#x27;ll update you");
+        expect(html).toContain("Update to come");
         expect(
           html.slice(html.indexOf('aria-label="Your timeline"')),
         ).not.toContain("Received");
@@ -1589,7 +1589,7 @@ describe("client timeline mockup behavior", () => {
     );
     expect(
       render("buyer", [step("appraisal", { dueDate: null })]),
-    ).not.toContain("Up next");
+    ).toContain("Up next");
   });
 });
 
@@ -1718,7 +1718,7 @@ describe("agent timeline mockup behavior", () => {
     "shows update wording on open %s and its saved date wording on completion",
     (key) => {
       const task = step(key, { title: "Step", dateLabel: "Received" });
-      expect(render([task])).toContain("We&#x27;ll update you");
+      expect(render([task])).toContain("Update to come");
       expect(render([task])).not.toContain("Received");
       expect(render([{ ...task, status: "completed" }])).toMatch(
         /<h3>Step<\/h3><p>Received<\/p>/,
@@ -1818,5 +1818,30 @@ describe("agent timeline mockup behavior", () => {
     );
     expect(unsafe).toContain('href="mailto:ireland@weatherlytc.com"');
     expect(unsafe).not.toContain("bcc=");
+  });
+});
+
+
+describe("agent file card next-step presentation", () => {
+  const FileCard = loadView("apps/web/app/(portal)/portal/_views/AgentWorkspace.tsx").FileCard as ComponentType<{file: PortalFile}>;
+  const file = {id: "next-preview", title: "Preview Lane", stage: "under_contract", side: "seller", tasks: [{id: "appraisal", stepKey: "appraisal", title: "Appraisal Completed", status: "pending"}, {id: "closing", stepKey: "closing", title: "Closing", status: "pending", dueDate: "2026-12-30"}]} as PortalFile;
+  const renderCard = (data = file) => renderToStaticMarkup(createElement(FileCard, {file: data}));
+  it("shows status alone, side, and undated fallback wording", () => {
+    const html = renderCard();
+    expect(html).toContain("Under contract</span>");
+    expect(html).not.toContain("File created");
+    expect(html).toContain("Seller side");
+    expect(html).toContain("Next: Appraisal Completed · Update to come");
+    expect(html).not.toContain("Next: Closing");
+  });
+  it.each(["closed", "archived", "terminated"])("hides Next for %s files", stage => {
+    expect(renderCard({...file, stage})).not.toContain("Next:");
+  });
+  it("preserves intake receipt copy and uses the intake side", () => {
+    const html = renderCard({...file, stage: "pending_review", side: "buyer"});
+    expect(html).toContain("New contract · Intake received");
+    expect(html).toContain("Buyer side");
+    expect(html).toContain("Ireland is reviewing your intake. The timeline appears once she creates the file.");
+    expect(html).not.toContain("Next:");
   });
 });

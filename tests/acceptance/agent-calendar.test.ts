@@ -138,6 +138,9 @@ describe("actual agent calendar views", () => {
       "Click any item on the calendar to see its details and open the file.",
     );
     expect(html).toContain("Next 7 days");
+    expect(html).toContain(
+      "Milestones without a set date appear on each file&#x27;s timeline.",
+    );
     expect(html).not.toContain("Save");
   });
   it("shows appointment/deadline/done details, location and the actual file link", () => {

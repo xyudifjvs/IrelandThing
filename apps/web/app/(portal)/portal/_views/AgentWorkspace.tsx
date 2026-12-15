@@ -9,7 +9,7 @@ import {
   fileGroup,
   fileStatus,
   nextDatedSteps,
-  clientStepDate,
+  nextStepDate,
   shortDate,
   type PortalFile,
 } from "./portal-model";
@@ -21,9 +21,10 @@ const groups = [
   { id: "terminated", label: "Terminated" },
 ] as const;
 
-function FileCard({ file }: { file: PortalFile }) {
+export function FileCard({ file }: { file: PortalFile }) {
   const received = file.stage === "pending_review";
-  const next = nextDatedSteps(file.tasks);
+  const next =
+    fileGroup(file.stage) === "active" ? nextDatedSteps(file.tasks) : [];
   const receivedOn = shortDate(file.createdAt);
   const closedOn = shortDate(file.closedOn);
   return (
@@ -31,11 +32,18 @@ function FileCard({ file }: { file: PortalFile }) {
       href={`/portal/transactions/${encodeURIComponent(file.id)}`}
       className={s.fileCard}
     >
-      <span
-        className={`${s.badge} ${received ? s.received : file.stage === "closed" ? s.closed : file.stage === "under_contract" || file.stage === "closing" ? s.underContract : ""}`}
-      >
-        {fileStatus(file.stage)}
-      </span>
+      <div className={s.fileCardStatus}>
+        <span
+          className={`${s.badge} ${received ? s.received : file.stage === "closed" ? s.closed : file.stage === "under_contract" || file.stage === "closing" ? s.underContract : ""}`}
+        >
+          {fileStatus(file.stage).replace(" · File created", "")}
+        </span>
+        {(file.side === "buyer" || file.side === "seller") && (
+          <small className={s.muted}>
+            {file.side === "buyer" ? "Buyer side" : "Seller side"}
+          </small>
+        )}
+      </div>
       <strong>{fileAddress(file)}</strong>
       {received ? (
         <p>
@@ -49,7 +57,7 @@ function FileCard({ file }: { file: PortalFile }) {
         next.length > 0 && (
           <p>
             Next: {next.map((task) => task.title).join(", ")} ·{" "}
-            {clientStepDate(
+            {nextStepDate(
               next.length > 1 ? { ...next[0], dateLabel: undefined } : next[0],
             )}
           </p>

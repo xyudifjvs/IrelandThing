@@ -1,3 +1,8 @@
+/** Normalize only the retired date-display phrase, including existing saved wording. */
+export function dateDisplayWording(value: string) {
+  return /^We['’]ll update you$/.test(value.trim()) ? "Update to come" : value;
+}
+
 const record = (value: unknown): Record<string, unknown> =>
   value && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -30,7 +35,7 @@ export function checklistWording(
   if (!task) return "";
   const details = record(task.details);
   if (typeof details.dateWording === "string" && details.dateWording.trim())
-    return details.dateWording;
+    return dateDisplayWording(details.dateWording);
   if (stepKey === "closing")
     return task.dueDate ? `on or before ${emailDate(task.dueDate)}` : "";
   if (stepKey === "final_walkthrough") {

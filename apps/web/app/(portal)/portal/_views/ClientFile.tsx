@@ -12,7 +12,7 @@ import {
   fileStatus,
   nextDatedSteps,
   clientTimelineTasks,
-  clientStepDate,
+  nextStepDate,
   shortDate,
   type PortalFile,
   type PortalTask,
@@ -114,13 +114,13 @@ export function ClientFile({
           {next.length === 1 ? (
             <>
               <h2>{next[0].title}</h2>
-              <p>{clientStepDate(next[0])}</p>
+              <p>{nextStepDate(next[0])}</p>
             </>
           ) : (
             <ul className={s.nextSteps}>
               {next.map((task) => (
                 <li key={task.id}>
-                  <strong>{task.title}</strong> · {clientStepDate(task)}
+                  <strong>{task.title}</strong> · {nextStepDate(task)}
                 </li>
               ))}
             </ul>

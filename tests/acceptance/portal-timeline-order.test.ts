@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   clientTimelineTasks,
   nextDatedSteps,
+  nextStepDate,
   portalTimelineOrder,
   type PortalTask,
 } from "../../apps/web/app/(portal)/portal/_views/portal-model";
@@ -33,7 +34,7 @@ describe("portal-only chronological ordering", () => {
         "closing",
       ]);
       const datedNext = nextDatedSteps(portalTimelineOrder(tasks));
-      expect(keys(datedNext)).toEqual(["closing"]);
+      expect(keys(datedNext)).toEqual(["loan_application"]);
       expect(portalTimelineOrder(tasks)[0]).toEqual(tasks[1]);
     },
   );
@@ -214,7 +215,84 @@ describe("portal-only chronological ordering", () => {
     ]);
     expect(
       nextDatedSteps([step("appraisal"), step("bad-date", "2026-02-31")]),
-    ).toEqual([]);
+    ).toEqual([step("appraisal")]);
     expect(nextDatedSteps()).toEqual([]);
+  });
+});
+
+describe("portal next-step closing gates and fallback", () => {
+  it("uses each portal's visible steps: Title for agents, undated Appraisal for clients", () => {
+    const rows = [
+      step("appraisal_ordered", null, "completed"),
+      { ...step("appraisal"), title: "Appraisal Completed" },
+      step("loan_commitment"),
+      { ...step("title_commitment", "2026-12-15"), title: "Title Commitment" },
+      step("clear_to_close"),
+      { ...step("final_walkthrough"), dateLabel: "Within 2 days of closing" },
+      step("closing", "2026-12-01"),
+      step("possession", "2026-11-01"),
+    ];
+    expect(keys(nextDatedSteps(rows))).toEqual(["title_commitment"]);
+    const clientNext = nextDatedSteps(clientTimelineTasks(rows, "seller"));
+    expect(keys(clientNext)).toEqual(["appraisal"]);
+    expect(nextStepDate(clientNext[0])).toBe("Update to come");
+  });
+  it.each(["completed", "signed", "not_applicable", "not_needed"])(
+    "allows Closing after earlier work is %s, then Possession after Closing",
+    (status) => {
+      const rows = [
+        step("inspections", "2026-12-20", status),
+        step("closing", "2026-12-30"),
+        step("possession", "2026-12-01"),
+      ];
+      expect(keys(nextDatedSteps(rows))).toEqual(["closing"]);
+      expect(
+        keys(
+          nextDatedSteps(
+            rows.map((row) =>
+              row.stepKey === "closing" ? { ...row, status } : row,
+            ),
+          ),
+        ),
+      ).toEqual(["possession"]);
+    },
+  );
+  it("falls back to the first unfinished visible step, preserving its display wording", () => {
+    const rows = [
+      step("inspections", null, "completed"),
+      step("clear_to_close", null, "not_needed"),
+      { ...step("final_walkthrough"), dateLabel: "Within 2 days of closing" },
+      step("closing", "2026-12-01"),
+    ];
+    expect(keys(nextDatedSteps(rows))).toEqual(["final_walkthrough"]);
+    expect(nextStepDate(nextDatedSteps(rows)[0])).toBe(
+      "Within 2 days of closing",
+    );
+    expect(
+      nextDatedSteps(rows.map((row) => ({ ...row, status: "completed" }))),
+    ).toEqual([]);
+  });
+  it("does not block another dated step with an undated earlier step, and retains all earliest ties", () => {
+    expect(
+      keys(
+        nextDatedSteps([
+          step("appraisal"),
+          step("title_commitment", "2020-01-01"),
+          step("inspections", "2020-01-01"),
+          step("closing", "2019-01-01"),
+        ]),
+      ),
+    ).toEqual(["title_commitment", "inspections"]);
+  });
+  it("only normalizes the retired phrase, preserving every other display label", () => {
+    expect(
+      nextStepDate({ ...step("appraisal"), dateLabel: "We'll update you" }),
+    ).toBe("Update to come");
+    expect(
+      nextStepDate({ ...step("appraisal"), dateLabel: "We’ll update you" }),
+    ).toBe("Update to come");
+    expect(
+      nextStepDate({ ...step("appraisal"), dateLabel: "By closing" }),
+    ).toBe("By closing");
   });
 });

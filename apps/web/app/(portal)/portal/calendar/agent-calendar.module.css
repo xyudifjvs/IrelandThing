@@ -207,3 +207,9 @@
     padding: 20px;
   }
 }
+
+.milestoneNote {
+  color: var(--weatherly-color-secondary);
+  font-size: var(--weatherly-type-small);
+  line-height: 1.45;
+}

@@ -114,8 +114,7 @@ export function ClosingTable({
                 <td className={s.money}>
                   {row.purchasePriceCents != null ? (
                     formatCents(row.purchasePriceCents)
-                  ) : !readOnly &&
-                    row.status === "active_listing" &&
+                  ) : row.status === "active_listing" &&
                     row.listPriceCents != null ? (
                     <>
                       {formatCents(row.listPriceCents)}{" "}
@@ -139,7 +138,7 @@ export function ClosingTable({
                       Listed {formatDate(row.listedDate)}
                     </span>
                   )}
-                  {row.matterId && !readOnly && (
+                  {row.matterId && (
                     <span className={s.detail}>From your transaction file</span>
                   )}
                 </td>

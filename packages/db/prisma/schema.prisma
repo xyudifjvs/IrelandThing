@@ -221,6 +221,8 @@ model ChecklistShare {
   issuedById String
   createdAt  DateTime  @default(now())
   expiresAt  DateTime
+  renewedUntil DateTime?
+  renewedFor String?
   revokedAt  DateTime?
   matter     Matter    @relation(fields: [matterId], references: [id], onDelete: Cascade)
   issuedBy   User      @relation(fields: [issuedById], references: [id], onDelete: Cascade)

@@ -8,7 +8,12 @@ type PreviewTask = { id: string; title: string; visibility?: string };
 type ShareState = {
   active: boolean;
   canCopy?: boolean;
-  expiresAt?: string;
+  expiresAt?: string | null;
+  expiresOn?: string | null;
+  expiryKind?: "open" | "closed" | "terminated";
+  expired?: boolean;
+  revoked?: boolean;
+  canRenew?: boolean;
   createdAt?: string;
   id?: string;
 };
@@ -41,7 +46,7 @@ export default function ChecklistShare({
       q.data.createdAt === generated.createdAt)
       ? generated.url
       : "";
-  async function change(method: "POST" | "DELETE") {
+  async function change(method: "POST" | "DELETE", renew = false) {
     setBusy(true);
     setError("");
     setNotice("");
@@ -51,19 +56,28 @@ export default function ChecklistShare({
         url?: string;
         id?: string;
         createdAt?: string;
-      }>(path, {
+        active?: boolean;
+      }>(renew ? `${path}/renew` : path, {
         method,
         cache: "no-store",
         headers: { "Content-Type": "application/json" },
         body: "{}",
       });
-      if (method === "POST" && result.url) {
+      if (renew) {
+        setNotice(
+          "Portal access renewed. Copy the link to share it; no email was sent.",
+        );
+      } else if (method === "POST" && result.url) {
         setGenerated({
           url: result.url,
           id: result.id,
           createdAt: result.createdAt,
         });
-        setNotice("Client link ready to copy.");
+        setNotice(
+          result.active === false
+            ? "Link replaced. Renew access for 30 days to activate it."
+            : "Client link ready to copy.",
+        );
       } else
         setNotice(
           "Client link revoked. Anyone with the previous link will lose access.",
@@ -109,14 +123,26 @@ export default function ChecklistShare({
       </details>
       {q.data?.active && (
         <p>
-          Sharing is active
-          {q.data.expiresAt
-            ? ` until ${new Date(q.data.expiresAt).toLocaleDateString()}`
-            : ""}
-          .
+          {q.data.expiryKind === "open"
+            ? "Sharing is active until 30 days after closing."
+            : `Sharing is active until ${
+                q.data.expiresOn
+                  ? new Date(
+                      `${q.data.expiresOn}T12:00:00Z`,
+                    ).toLocaleDateString(undefined, { timeZone: "UTC" })
+                  : q.data.expiresAt
+                    ? new Date(q.data.expiresAt).toLocaleDateString()
+                    : "30 days after closing"
+              }.`}
         </p>
       )}
-      {!q.data?.active && q.data && <p>No active client checklist link.</p>}
+      {!q.data?.active && q.data && (
+        <p>
+          {q.data.expired && q.data.expiresOn
+            ? `Sharing expired on ${new Date(`${q.data.expiresOn}T12:00:00Z`).toLocaleDateString(undefined, { timeZone: "UTC" })}.`
+            : "No active client checklist link."}
+        </p>
+      )}
       {q.error && (
         <p role="alert">
           Unable to check sharing.{" "}
@@ -137,11 +163,20 @@ export default function ChecklistShare({
         >
           {busy
             ? "Updating…"
-            : q.data?.active
+            : q.data?.id
               ? "Replace link"
               : "Generate client link"}
         </button>
-        {q.data?.active && (
+        {q.data?.canRenew && (
+          <button
+            className={s.secondary}
+            disabled={busy}
+            onClick={() => void change("POST", true)}
+          >
+            Renew access for 30 days
+          </button>
+        )}
+        {q.data?.id && !q.data.revoked && (
           <button
             className={s.secondary}
             disabled={busy}

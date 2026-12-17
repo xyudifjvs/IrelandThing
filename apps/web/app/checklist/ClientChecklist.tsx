@@ -39,6 +39,7 @@ export default function ClientChecklist() {
     token || undefined,
   );
   const data = query.data;
+  const expired = query.error === "This portal link has expired.";
   const requests = new Set(data?.clientRequests?.map(({ id }) => id));
   return (
     <div className={`weatherly-theme ${s.page}`}>
@@ -65,16 +66,27 @@ export default function ClientChecklist() {
               <h1>
                 {token === ""
                   ? "This link is incomplete"
-                  : query.loading || token === null
-                    ? "Opening your timeline…"
-                    : "This link is unavailable"}
+                  : expired
+                    ? "This portal link has expired."
+                    : query.loading || token === null
+                      ? "Opening your timeline…"
+                      : "This link is unavailable"}
               </h1>
               {token === "" && (
                 <p>
                   Open the complete link provided by your agent or coordinator.
                 </p>
               )}
-              {query.error && (
+              {expired && (
+                <p>
+                  Please contact Ireland at{" "}
+                  <a href="mailto:ireland@weatherlytc.com">
+                    ireland@weatherlytc.com
+                  </a>
+                  .
+                </p>
+              )}
+              {query.error && !expired && (
                 <>
                   <p>Ask your agent or coordinator for the current link.</p>
                   <button

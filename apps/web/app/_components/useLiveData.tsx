@@ -75,7 +75,9 @@ export function useLiveData<T>(path: string | null, bearer?: string, retainOnBac
           });
           if (!response.ok)
             throw new Error(
-              response.status === 401 ||
+              response.status === 410 && bearer && path === "/api/public/checklist"
+                ? "This portal link has expired."
+                : response.status === 401 ||
                 response.status === 403 ||
                 response.status === 404 ||
                 response.status === 410
@@ -101,7 +103,7 @@ export function useLiveData<T>(path: string | null, bearer?: string, retainOnBac
               error: abort.signal.aborted
                 ? "The connection timed out. Checklist hidden while we reconnect."
                 : error instanceof Error &&
-                    error.message.startsWith("This checklist")
+                    (error.message.startsWith("This checklist") || error.message === "This portal link has expired.")
                   ? error.message
                   : "The connection was interrupted. Checklist hidden while we reconnect…",
             }));

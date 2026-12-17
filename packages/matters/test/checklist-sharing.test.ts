@@ -19,6 +19,7 @@ import {
   getChecklistShare,
   copyChecklistShare,
   revokeChecklistShare,
+  renewChecklistShare,
   getPublicChecklist,
   createMattersRouter,
   createPublicChecklistRouter,
@@ -32,6 +33,7 @@ import {
   reorderTasks,
   createMatter,
 } from "../src/index";
+import { changeFileLifecycle } from "../src/commands/file-actions";
 import { addMatterPerson, updateMatterPerson } from "../src/people/commands";
 import { seedMatterPeople } from "../src/people/seed";
 
@@ -372,9 +374,14 @@ describe("canonical client checklist sharing", () => {
     expect(Object.keys(metadata).sort()).toEqual([
       "active",
       "canCopy",
+      "canRenew",
       "createdAt",
+      "expired",
       "expiresAt",
+      "expiresOn",
+      "expiryKind",
       "id",
+      "revoked",
     ]);
     const audits = await prisma.auditEvent.findMany({
       where: { matterId: matter.id },
@@ -673,6 +680,7 @@ describe("canonical client checklist sharing", () => {
     const share = tokenFrom(
       await createChecklistShare(actors.owner, matter.id),
     );
+    await renewChecklistShare(actors.owner, matter.id);
     const bearer = await getPublicChecklist(share);
     expect(bearer).toMatchObject({
       matter: { side: "buyer", closedOn: "2026-11-11T15:00:00.000Z" },
@@ -1171,17 +1179,246 @@ describe("canonical client checklist sharing", () => {
       where: { matterId: matter.id },
       data: { expiresAt: new Date(Date.now() - 1) },
     });
-    await expect(getPublicChecklist(expired)).rejects.toMatchObject({
-      status: 404,
-    });
+    // The original generation-based expiration no longer cuts off an open file.
+    expect((await getPublicChecklist(expired)).matter.id).toBe(matter.id);
     expect((await getChecklistShare(actors.owner, matter.id)).active).toBe(
-      false,
+      true,
     );
     await expect(
       createChecklistShare(actors.owner, matter.id, {
         expiresAt: new Date(Date.now() - 10000).toISOString(),
       }),
     ).rejects.toMatchObject({ status: 422 });
+  });
+
+  describe("lifecycle-based portal expiration", () => {
+    const effects = { onTransition: async () => {} };
+    async function action(id: string, input: Record<string, unknown>) {
+      const row = await prisma.matter.findUniqueOrThrow({ where: { id } });
+      return changeFileLifecycle(
+        actors.owner,
+        id,
+        { ...input, expectedRevision: row.revision },
+        effects,
+      );
+    }
+    async function at<T>(now: string, work: () => Promise<T>) {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date(now));
+      try {
+        return await work();
+      } finally {
+        vi.useRealTimers();
+      }
+    }
+    it("keeps existing open links active regardless of their old saved expiration", async () => {
+      const matter = await fixture();
+      const share = await createChecklistShare(actors.owner, matter.id);
+      await prisma.checklistShare.update({
+        where: { matterId: matter.id },
+        data: { expiresAt: new Date("2020-01-01") },
+      });
+      for (const stage of ["listing", "under_contract", "closing"]) {
+        await prisma.matter.update({
+          where: { id: matter.id },
+          data: { stage },
+        });
+        expect((await getPublicChecklist(tokenFrom(share))).matter.id).toBe(
+          matter.id,
+        );
+        expect(await getChecklistShare(actors.owner, matter.id)).toMatchObject({
+          active: true,
+          expiresAt: null,
+          expiryKind: "open",
+          canRenew: false,
+        });
+        expect((await copyChecklistShare(actors.agent, matter.id)).url).toBe(
+          share.url,
+        );
+      }
+    });
+    it("expires 30 calendar days after the actual closing date, not the scheduled date or close-out click", async () =>
+      at("2026-12-17T18:00:00Z", async () => {
+        const matter = await fixture();
+        const share = await createChecklistShare(actors.owner, matter.id);
+        await prisma.task.create({
+          data: {
+            matterId: matter.id,
+            title: "Closing",
+            stepKey: "closing",
+            dueDate: "2030-01-01",
+            actualDate: "2026-12-15",
+          },
+        });
+        await action(matter.id, {
+          action: "close_out",
+          actualClosingDate: "2026-11-30",
+        });
+        expect(await getChecklistShare(actors.owner, matter.id)).toMatchObject({
+          active: true,
+          expiryKind: "closed",
+          expiresOn: "2026-12-30",
+          expiresAt: new Date("2026-12-31T05:00:00Z"),
+          canRenew: true,
+        });
+        vi.setSystemTime(new Date("2026-12-31T04:59:59.999Z"));
+        expect((await getPublicChecklist(tokenFrom(share))).matter.id).toBe(
+          matter.id,
+        );
+        vi.setSystemTime(new Date("2026-12-31T05:00:00Z"));
+        await expect(
+          getPublicChecklist(tokenFrom(share)),
+        ).rejects.toMatchObject({ status: 410, code: "CHECKLIST_EXPIRED" });
+        expect(await getChecklistShare(actors.owner, matter.id)).toMatchObject({
+          active: false,
+          expired: true,
+        });
+        await expect(
+          copyChecklistShare(actors.agent, matter.id),
+        ).rejects.toMatchObject({ status: 404 });
+      }));
+    it("expires seven days after termination, and archival cannot bypass the cutoff", async () =>
+      at("2026-12-17T18:00:00Z", async () => {
+        const matter = await fixture();
+        const share = await createChecklistShare(actors.owner, matter.id);
+        await action(matter.id, { action: "terminate" });
+        expect(await getChecklistShare(actors.owner, matter.id)).toMatchObject({
+          active: true,
+          expiryKind: "terminated",
+          expiresOn: "2026-12-24",
+          expiresAt: new Date("2026-12-25T05:00:00Z"),
+        });
+        await prisma.matter.update({
+          where: { id: matter.id },
+          data: { stage: "archived" },
+        });
+        vi.setSystemTime(new Date("2026-12-25T05:00:00Z"));
+        await expect(
+          getPublicChecklist(tokenFrom(share)),
+        ).rejects.toMatchObject({ status: 410 });
+      }));
+    it("renews the same expired link for 30 days from today without changing the file or checklist", async () =>
+      at("2026-12-17T18:00:00Z", async () => {
+        const matter = await fixture();
+        const share = await createChecklistShare(actors.owner, matter.id);
+        await action(matter.id, {
+          action: "close_out",
+          actualClosingDate: "2026-11-01",
+        });
+        const before = await prisma.matter.findUniqueOrThrow({
+          where: { id: matter.id },
+          include: { tasks: true },
+        });
+        const jobs = await prisma.outboxJob.count();
+        await expect(
+          getPublicChecklist(tokenFrom(share)),
+        ).rejects.toMatchObject({ status: 410 });
+        expect(
+          await renewChecklistShare(actors.owner, matter.id),
+        ).toMatchObject({
+          active: true,
+          expiresOn: "2027-01-16",
+          expiresAt: new Date("2027-01-17T05:00:00Z"),
+        });
+        expect((await getPublicChecklist(tokenFrom(share))).matter.id).toBe(
+          matter.id,
+        );
+        expect((await copyChecklistShare(actors.agent, matter.id)).url).toBe(
+          share.url,
+        );
+        expect(
+          await prisma.matter.findUniqueOrThrow({
+            where: { id: matter.id },
+            include: { tasks: true },
+          }),
+        ).toEqual(before);
+        expect(await prisma.outboxJob.count()).toBe(jobs);
+        vi.setSystemTime(new Date("2027-01-17T05:00:00Z"));
+        await expect(
+          getPublicChecklist(tokenFrom(share)),
+        ).rejects.toMatchObject({ status: 410 });
+      }));
+    it("preserves a renewal while replacing the token, but never revives a revoked token", async () =>
+      at("2026-12-17T18:00:00Z", async () => {
+        const matter = await fixture();
+        const share = await createChecklistShare(actors.owner, matter.id);
+        await action(matter.id, {
+          action: "close_out",
+          actualClosingDate: "2026-11-01",
+        });
+        await renewChecklistShare(actors.owner, matter.id);
+        const replacement = await createChecklistShare(actors.owner, matter.id);
+        await expect(
+          getPublicChecklist(tokenFrom(share)),
+        ).rejects.toMatchObject({ status: 404 });
+        expect(
+          (await getPublicChecklist(tokenFrom(replacement))).matter.id,
+        ).toBe(matter.id);
+        await revokeChecklistShare(actors.owner, matter.id);
+        await expect(
+          renewChecklistShare(actors.owner, matter.id),
+        ).rejects.toMatchObject({ status: 409 });
+        await action(matter.id, { action: "reopen" });
+        await expect(
+          getPublicChecklist(tokenFrom(replacement)),
+        ).rejects.toMatchObject({ status: 404 });
+      }));
+    it("reactivates an expired link on reopen, and does not reuse renewal from an earlier close-out", async () =>
+      at("2026-12-17T18:00:00Z", async () => {
+        const matter = await fixture();
+        const share = await createChecklistShare(actors.owner, matter.id);
+        await action(matter.id, {
+          action: "close_out",
+          actualClosingDate: "2026-11-01",
+        });
+        await expect(
+          getPublicChecklist(tokenFrom(share)),
+        ).rejects.toMatchObject({ status: 410 });
+        await action(matter.id, { action: "reopen" });
+        expect((await getPublicChecklist(tokenFrom(share))).matter.id).toBe(
+          matter.id,
+        );
+        await action(matter.id, {
+          action: "close_out",
+          actualClosingDate: "2026-11-01",
+        });
+        await renewChecklistShare(actors.owner, matter.id);
+        await action(matter.id, { action: "reopen" });
+        vi.setSystemTime(new Date("2026-12-18T18:00:00Z"));
+        await action(matter.id, {
+          action: "close_out",
+          actualClosingDate: "2026-11-01",
+        });
+        await expect(
+          getPublicChecklist(tokenFrom(share)),
+        ).rejects.toMatchObject({ status: 410 });
+      }));
+    it("rejects agent/client renewal and renewal of open files", async () => {
+      const matter = await fixture();
+      await createChecklistShare(actors.owner, matter.id);
+      await expect(
+        renewChecklistShare(actors.agent, matter.id),
+      ).rejects.toMatchObject({ status: 403 });
+      await expect(
+        renewChecklistShare(actors.client, matter.id),
+      ).rejects.toMatchObject({ status: 403 });
+      await expect(
+        renewChecklistShare(actors.owner, matter.id),
+      ).rejects.toMatchObject({ status: 409 });
+    });
+    it("uses local calendar days across daylight saving time", async () =>
+      at("2026-03-07T18:00:00Z", async () => {
+        const matter = await fixture();
+        await createChecklistShare(actors.owner, matter.id);
+        await action(matter.id, {
+          action: "close_out",
+          actualClosingDate: "2026-03-07",
+        });
+        expect(await getChecklistShare(actors.owner, matter.id)).toMatchObject({
+          expiresOn: "2026-04-06",
+          expiresAt: new Date("2026-04-07T04:00:00Z"),
+        });
+      }));
   });
 
   it("serializes simultaneous rotations and leaves only the final token usable", async () => {

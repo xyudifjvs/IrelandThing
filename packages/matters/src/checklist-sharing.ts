@@ -33,6 +33,11 @@ import {
   portalDocumentSelect,
 } from "./projections/document-audience";
 import { peopleAudienceWhere, portalPersonSelect } from "./people/projection";
+import {
+  checklistShareExpiry,
+  portalAccessThrough,
+  portalDay,
+} from "./checklist-share-expiry";
 import { portalClosedDate } from "./projections/portal-fields";
 
 /** Apply before authentication/rate limiting as well when mounting these routes. */
@@ -150,23 +155,30 @@ function clientUrl(token: string) {
 export async function getChecklistShare(actor: Principal, matterId: string) {
   return prisma.$transaction(
     async (tx) => {
-      await requireShareManager(actor, matterId, tx);
+      const matter = await requireShareManager(actor, matterId, tx);
       const row = await tx.checklistShare.findUnique({ where: { matterId } });
       if (!row) return { active: false };
       const secret = await tx.checklistShareSecret.findUnique({
         where: { matterId },
         select: { shareId: true },
       });
+      const expiry = await checklistShareExpiry(tx, matter, row);
+      const expired = !!expiry.expiresAt && expiry.expiresAt <= new Date();
       const active =
         !row.revokedAt &&
-        row.expiresAt > new Date() &&
+        !expired &&
         (await issuerHasAccess(tx, row.issuedById, matterId));
       return {
         active,
         canCopy: active && secret?.shareId === row.id,
         id: row.id,
         createdAt: row.createdAt,
-        expiresAt: row.expiresAt,
+        expiresAt: expiry.expiresAt,
+        expiresOn: expiry.expiresOn,
+        expiryKind: expiry.kind,
+        expired: !row.revokedAt && expired,
+        revoked: !!row.revokedAt,
+        canRenew: !row.revokedAt && expiry.kind !== "open",
       };
     },
     { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
@@ -181,15 +193,14 @@ export async function createChecklistShare(
   assertCoordinator(actor);
   const data = shareInput.parse(input ?? {});
   const now = new Date();
-  const expiresAt = data.expiresAt
-    ? new Date(data.expiresAt)
-    : new Date(now.getTime() + 30 * 86400000);
-  if (expiresAt <= now || expiresAt.getTime() > now.getTime() + 365 * 86400000)
+  if (data.expiresAt !== undefined)
     throw new HttpError(
       422,
-      "INVALID_EXPIRY",
-      "Choose a future expiry within one year.",
+      "EXPIRY_MANAGED_BY_FILE",
+      "Portal expiration follows the file status. Use Renew access for a manual extension.",
     );
+  // Legacy fallback only for historical terminal files without lifecycle dates.
+  const expiresAt = new Date(now.getTime() + 30 * 86400000);
   const token = newToken();
   const url = clientUrl(token);
   const ciphertext = encryptSecret(token);
@@ -225,6 +236,7 @@ export async function createChecklistShare(
       create: { matterId, shareId: row.id, ciphertext },
       update: { shareId: row.id, ciphertext },
     });
+    const expiry = await checklistShareExpiry(tx, current, row);
     await audit(
       tx,
       actor,
@@ -232,13 +244,13 @@ export async function createChecklistShare(
       "ChecklistShare",
       row.id,
       matterId,
-      { expiresAt: expiresAt.toISOString() },
+      { expiresAt: expiry.expiresAt?.toISOString() ?? null },
     );
     return {
-      active: true,
+      active: !expiry.expiresAt || expiry.expiresAt > now,
       id: row.id,
       createdAt: row.createdAt,
-      expiresAt: row.expiresAt,
+      expiresAt: expiry.expiresAt,
       url,
     };
   });
@@ -276,11 +288,13 @@ export async function copyChecklistShare(actor: Principal, matterId: string) {
       if (
         !row ||
         row.revokedAt ||
-        row.expiresAt <= new Date() ||
         fileReviewPending(matter) ||
         !(await issuerHasAccess(tx, row.issuedById, matterId)) ||
         !(await issuerHasAccess(tx, actor.id, matterId))
       )
+        throw unavailable();
+      const expiry = await checklistShareExpiry(tx, matter, row);
+      if (expiry.expiresAt && expiry.expiresAt <= new Date())
         throw unavailable();
       const secret = await tx.checklistShareSecret.findUnique({
         where: { matterId },
@@ -295,7 +309,7 @@ export async function copyChecklistShare(actor: Principal, matterId: string) {
       }
       if (!tokenPattern.test(token) || hashToken(token) !== row.tokenHash)
         throw replacementRequired();
-      return { id: row.id, expiresAt: row.expiresAt, url: clientUrl(token) };
+      return { id: row.id, expiresAt: expiry.expiresAt, url: clientUrl(token) };
     },
     { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
   );
@@ -470,15 +484,82 @@ async function authorizedPublicShare(
   token: string,
 ) {
   const share = await tx.checklistShare.findFirst({
-    where: {
-      tokenHash: hashToken(token),
-      revokedAt: null,
-      expiresAt: { gt: new Date() },
-    },
+    where: { tokenHash: hashToken(token), revokedAt: null },
   });
   if (!share || !(await issuerHasAccess(tx, share.issuedById, share.matterId)))
     throw unavailable();
+  const matter = await tx.matter.findUnique({ where: { id: share.matterId } });
+  if (!matter || fileReviewPending(matter)) throw unavailable();
+  const expiry = await checklistShareExpiry(tx, matter, share);
+  if (expiry.expiresAt && expiry.expiresAt <= new Date())
+    throw new HttpError(
+      410,
+      "CHECKLIST_EXPIRED",
+      "This portal link has expired. Please contact Ireland at ireland@weatherlytc.com.",
+    );
   return share;
+}
+
+/** Explicit renewal never changes the file status, token, issuer, or revocation. */
+export async function renewChecklistShare(actor: Principal, matterId: string) {
+  assertCoordinator(actor);
+  return prisma.$transaction(async (tx) => {
+    const matter = await requireMatter(actor, matterId, true, tx);
+    const share = await tx.checklistShare.findUnique({ where: { matterId } });
+    if (!share || share.revokedAt)
+      throw new HttpError(
+        409,
+        "CHECKLIST_RENEWAL_UNAVAILABLE",
+        "Generate or replace the revoked link before renewing access.",
+      );
+    if (
+      fileReviewPending(matter) ||
+      !(await issuerHasAccess(tx, share.issuedById, matterId))
+    )
+      throw unavailable();
+    const expiry = await checklistShareExpiry(tx, matter, share);
+    if (expiry.kind === "open")
+      throw new HttpError(
+        409,
+        "CHECKLIST_RENEWAL_UNAVAILABLE",
+        "Open files already have active sharing without an expiration date.",
+      );
+    const renewal = portalAccessThrough(
+      portalDay(new Date(), expiry.timeZone),
+      30,
+      expiry.timeZone,
+    );
+    await tx.checklistShare.update({
+      where: { id: share.id },
+      data: {
+        renewedUntil:
+          share.renewedFor === expiry.renewalKey &&
+          share.renewedUntil &&
+          share.renewedUntil > renewal.expiresAt
+            ? share.renewedUntil
+            : renewal.expiresAt,
+        renewedFor: expiry.renewalKey,
+      },
+    });
+    await audit(
+      tx,
+      actor,
+      "checklist_share.renewed",
+      "ChecklistShare",
+      share.id,
+      matterId,
+      { expiresAt: renewal.expiresAt.toISOString() },
+    );
+    const final =
+      expiry.expiresAt && expiry.expiresAt > renewal.expiresAt
+        ? expiry.expiresAt
+        : renewal.expiresAt;
+    return {
+      active: true,
+      expiresAt: final,
+      expiresOn: portalDay(new Date(final.valueOf() - 1), expiry.timeZone),
+    };
+  });
 }
 
 type PublicDocumentReader = (objectKey: string) => Promise<Buffer>;
@@ -582,6 +663,15 @@ export function createPublicChecklistRouter(
 }
 
 export function registerChecklistShareRoutes(router: Router) {
+  router.post(
+    "/:id/checklist-share/renew",
+    checklistPrivacyHeaders,
+    asyncHandler(async (req, res) => {
+      res.json(
+        await renewChecklistShare(principal(req), String(req.params.id)),
+      );
+    }),
+  );
   router.get(
     "/:id/checklist-share",
     asyncHandler(async (req, res) => {

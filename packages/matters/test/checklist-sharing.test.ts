@@ -1384,7 +1384,7 @@ describe("canonical client checklist sharing", () => {
         });
         await renewChecklistShare(actors.owner, matter.id);
         await action(matter.id, { action: "reopen" });
-        vi.setSystemTime(new Date("2026-12-18T18:00:00Z"));
+        // A fresh close-out must not inherit renewal, even at the same clock instant.
         await action(matter.id, {
           action: "close_out",
           actualClosingDate: "2026-11-01",

@@ -183,6 +183,14 @@ export async function changeFileLifecycle(
       },
       select: { id: true, revision: true },
     });
+    if (input.action === "reopen") {
+      // A later close-out starts its own access window, even if both actions
+      // receive the same timestamp. Reopening never clears revocation.
+      await tx.checklistShare.updateMany({
+        where: { matterId },
+        data: { renewedUntil: null, renewedFor: null },
+      });
+    }
     await effects.onTransition(tx, actor, {
       matterId,
       action: input.action,

@@ -141,3 +141,38 @@ export function quoteSupportsCents(page: string, quote: string, cents: number) {
   }
   return false;
 }
+
+// A printed line number can interrupt a clause in the PDF text layer. Only
+// bridge sequential margin labels. Restore the exact original span before
+// checking and displaying it, so no punctuation, value or unit is invented.
+export function restoreLineNumbers(text: string, quote: string) {
+  const page = normalizeEvidenceText(text);
+  const target = normalizeEvidenceText(quote);
+  if (!target || page.includes(target)) return quote;
+  const lines = text.split(/\r?\n/).map(normalizeEvidenceText).filter(Boolean);
+  const numbers = lines.map((line) => Number(line.match(/^(\d{1,4})\s/)?.[1]));
+  const offsets: number[] = [];
+  let body = "",
+    position = 0;
+  for (const [i, line] of lines.entries()) {
+    const number = numbers[i];
+    const skip =
+      numbers[i - 1] === number - 1 || numbers[i + 1] === number + 1
+        ? String(number).length + 1
+        : 0;
+    if (i > 0) {
+      body += " ";
+      offsets.push(position - 1);
+    }
+    body += line.slice(skip);
+    for (let j = skip; j < line.length; j++) offsets.push(position + j);
+    position += line.length + 1;
+  }
+  const start = body.indexOf(target);
+  if (start < 0 || body.lastIndexOf(target) !== start) return quote;
+  const exact = page.slice(
+    offsets[start],
+    offsets[start + target.length - 1] + 1,
+  );
+  return exact.length <= 1000 ? exact : quote;
+}

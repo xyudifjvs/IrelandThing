@@ -1,3 +1,4 @@
+import { restoreLineNumbers } from "../src/creation-extraction/evidence";
 import { expect, it } from "vitest";
 import { supportsOffset } from "../src/creation-extraction/relative-evidence";
 import { normalizeCreationProposal } from "../src/creation-extraction/proposal";
@@ -114,4 +115,52 @@ it("withholds an invented eight-day offset and highlights delivery requirements"
   });
   expect(parsed.acceptanceNeedsDelivery).toBe(true);
   expect(parsed.dates).toHaveLength(0);
+});
+
+it("requires actual receipt, the complete quantity and the correct same-day event", () => {
+  expect(
+    supportsOffset(
+      "5 days after delivery of the HOA documents",
+      {
+        ...offset,
+        anchor: { kind: "step", key: "condo_hoa_docs_provided" },
+        amount: 5,
+      },
+      "condo_hoa_doc_review",
+    ),
+  ).toBe(false);
+  expect(
+    supportsOffset(
+      "twenty seven calendar days after acceptance",
+      offset,
+      "inspections",
+    ),
+  ).toBe(false);
+  expect(
+    supportsOffset(
+      "by the end of the inspection period, 7 days after acceptance",
+      { ...offset, amount: 0 },
+      "remedies",
+    ),
+  ).toBe(false);
+  expect(
+    supportsOffset(
+      "within the specified inspection 123 period",
+      { ...offset, amount: 0, anchor: { kind: "step", key: "inspections" } },
+      "remedies",
+    ),
+  ).toBe(true);
+});
+it("recovers only exact spans interrupted by consecutive margin labels", () => {
+  const text =
+    "91 The buyer has 7 calendar days after\n92 acceptance for inspections.";
+  expect(restoreLineNumbers(text, "7 calendar days after acceptance")).toBe(
+    "7 calendar days after 92 acceptance",
+  );
+  expect(restoreLineNumbers(text, "8 calendar days after acceptance")).toBe(
+    "8 calendar days after acceptance",
+  );
+  expect(
+    restoreLineNumbers("Buyer has\n7 days after acceptance", "Buyer has days"),
+  ).toBe("Buyer has days");
 });

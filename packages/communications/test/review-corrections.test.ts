@@ -364,6 +364,64 @@ it.each([{}, { directContact: "copy_agent" }])(
   },
 );
 
+it("shows and validates the assigned roster copy even without a linked agent account", async () => {
+  const matter = await file();
+  const copy = `roster-${run}@example.test`;
+  const agent = await prisma.rosterAgent.create({
+    data: { name: "Assigned roster agent", email: copy, normalizedEmail: copy },
+  });
+  try {
+    await prisma.matter.update({
+      where: { id: matter.id },
+      data: {
+        agentRosterId: agent.id,
+        agentId: null,
+        details: { directContact: "copy_agent" },
+      },
+    });
+    const buyer = "buyer@example.test";
+    await addMatterPerson(owner, matter.id, {
+      name: "Current client",
+      role: "client",
+      email: buyer,
+      phone: "",
+    });
+    const before = sent.length;
+    const saved = await draft(matter.id, buyer);
+    expect(saved.to).toEqual([buyer]);
+    expect(saved.cc).toEqual([copy]);
+    const edited = await service.updateDraft(owner, saved.id, {
+      expectedRevision: saved.revision,
+      cc: [copy],
+    });
+    expect(edited.cc).toEqual([copy]);
+    expect(sent).toHaveLength(before);
+    const queued = await approve(edited);
+    await dispatch(queued);
+    const raw = Buffer.from(
+      (sent[before] as { raw: string }).raw,
+      "base64url",
+    ).toString();
+    expect(raw).toContain("To: " + buyer);
+    expect(raw).toContain("Cc: " + copy);
+    const stale = await approve(await draft(matter.id, buyer));
+    await prisma.rosterAgent.update({
+      where: { id: agent.id },
+      data: { archivedAt: new Date() },
+    });
+    await expect(dispatch(stale)).rejects.toMatchObject({
+      code: "AGENT_EMAIL_REQUIRED",
+    });
+    expect(sent).toHaveLength(before + 1);
+  } finally {
+    await prisma.matter.update({
+      where: { id: matter.id },
+      data: { agentRosterId: null },
+    });
+    await prisma.rosterAgent.delete({ where: { id: agent.id } });
+  }
+});
+
 it("binds the through-agent exception to one approved draft, including clients in Cc", async () => {
   const matter = await file();
   await prisma.matter.update({

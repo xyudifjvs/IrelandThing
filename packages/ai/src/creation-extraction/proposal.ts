@@ -138,6 +138,9 @@ export function normalizeCreationProposal(
   };
   const acceptance =
     proposal.acceptance &&
+    !/\b(?:open for acceptance until|offer expires?|offer is open until)\b/i.test(
+      proposal.acceptance.evidence.quote,
+    ) &&
     verifiedDate(proposal.acceptance.value, proposal.acceptance);
 
   return {
@@ -170,6 +173,15 @@ export function normalizeCreationProposal(
       if (rule && rule.kind !== "fixed") {
         const evidence = readEvidence(item);
         const offsets = rule.kind === "relative" ? [rule.offset] : rule.offsets;
+        if (rule.kind === "earliest") {
+          const [a, b] = rule.offsets;
+          if (
+            JSON.stringify(a.anchor) === JSON.stringify(b.anchor) &&
+            a.amount === b.amount &&
+            a.unit === b.unit
+          )
+            return [];
+        }
         return evidence &&
           offsets.every((offset) =>
             supportsOffset(evidence.quote, offset, item.key),

@@ -77,7 +77,11 @@ export function Composer({
   } | null>(null);
   const [matter, setMatter] = useState(fixedMatterId || "");
   const detail = useData<
-    Matter & { contacts?: FilePerson[]; checklistVersion?: number | null }
+    Matter & {
+      contacts?: FilePerson[];
+      checklistVersion?: number | null;
+      agentRosterId?: string | null;
+    }
   >(matter ? `/api/v1/matters/${encodeURIComponent(matter)}` : null);
   const currentMatter = useRef(matter);
   currentMatter.current = matter;
@@ -196,9 +200,17 @@ export function Composer({
   const connected = integrations.data?.some(
     (i) => i.provider === "gmail" && i.status === "connected",
   );
-  const servingAgent = users.data?.find(
-    (user) => user.id === detail.data?.agentId,
+  const rosterId = detail.data?.agentId ? null : detail.data?.agentRosterId;
+  const roster = useData<{ id: string; name: string; email: string | null }>(
+    rosterId
+      ? `/api/v1/onboarding/roster/${encodeURIComponent(rosterId)}`
+      : null,
   );
+  const servingAgent = detail.data?.agentId
+    ? users.data?.find((user) => user.id === detail.data?.agentId)
+    : roster.data?.email && roster.data.id === rosterId
+      ? { ...roster.data, email: roster.data.email.trim() }
+      : undefined;
   const directContact = detail.data?.details?.directContact;
   const throughAgent = throughAgentPreference(directContact);
   const canonicalPeople = detail.data?.contacts ?? [];
@@ -762,8 +774,8 @@ export function Composer({
                 <p className={s.notice}>
                   {servingAgent?.email
                     ? `The file requests a copy for the agent. Check that ${servingAgent.email} is included below.`
-                    : detail.data?.agentId
-                      ? "This file requests a copy for the agent. Check the saved recipients before sending."
+                    : detail.data?.agentId || rosterId
+                      ? "This file requests a copy for the agent. Check the assigned agent’s email before sending."
                       : "No agent is assigned to receive a copy of this email."}
                 </p>
               )}

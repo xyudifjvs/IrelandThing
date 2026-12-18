@@ -18,7 +18,7 @@ function spelled(number: number) {
 const anchors: Record<string, RegExp> = {
   acceptance:
     /\b(?:accept(?:ed|ance)|effective date|ratification|execution)\b/i,
-  closing: /\b(?:clos(?:ing|e)|settlement|funding)\b/i,
+  closing: /\b(?:clos(?:ing|e(?! of the inspection))|settlement|funding)\b/i,
   inspections: /\binspection(?:s)?\b/i,
   remedies: /\bremed(?:y|ies)\b/i,
   remedies_negotiated:
@@ -63,13 +63,22 @@ export function supportsOffset(quote: string, offset: Offset, key: string) {
     key === "condo_hoa_doc_review" &&
     trigger === "condo_hoa_docs_provided" &&
     anchor.kind !== "actual" &&
-    /\breceipt|receiv/i.test(text)
+    /\b(?:receipt|receiv|deliver)/i.test(text)
   )
     return false;
-  if (!amount)
-    return /\b(?:same day|at closing|upon |within the (?:specified )?inspection period|by the (?:end|expiration)|on (?:the )?(?:date|day) of|no later than the (?:end|expiration))\b/i.test(
-      text,
+  if (!amount) {
+    if (
+      /\b(?:within|by the (?:end|expiration) of|no later than the (?:end|expiration) of) (?:the )?(?:specified )?inspection (?:\d{1,4} )?period\b/i.test(
+        text,
+      )
+    )
+      return trigger === "inspections";
+    if (/\bat closing\b/i.test(text)) return trigger === "closing";
+    const when = text.match(
+      /\b(?:same day as|upon|by the (?:end|expiration) of|on (?:the )?(?:date|day) of|no later than the (?:end|expiration) of)\s+([^,.;]{1,65})/i,
     );
+    return !!when && anchors[trigger].test(when[1]);
+  }
   const number = Math.abs(amount);
   const word = spelled(number);
   const quantity = new RegExp(
@@ -82,6 +91,13 @@ export function supportsOffset(quote: string, offset: Offset, key: string) {
     "gi",
   );
   for (const match of text.matchAll(quantity)) {
+    const prefix = text
+      .slice(0, match.index)
+      .trimEnd()
+      .split(" ")
+      .pop()
+      ?.toLowerCase();
+    if (prefix && (tens.includes(prefix) || prefix === "hundred")) continue;
     const kind = match[1]?.toLowerCase();
     if (
       kind &&

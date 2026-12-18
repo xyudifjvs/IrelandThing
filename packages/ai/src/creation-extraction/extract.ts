@@ -1,5 +1,6 @@
 import { HttpError } from "@weatherly/platform";
 import { generateStructured } from "../gateway";
+import { restoreLineNumbers } from "./evidence";
 import { creationRuntimePrompt } from "./prompt";
 import { normalizeCreationProposal } from "./proposal";
 import {
@@ -54,7 +55,14 @@ export async function extractCreationProposal(
       const answer = creationResponseSchema.parse(result.data);
       for (const { evidence } of [...answer.facts, ...answer.dates]) {
         const savedId = ids.get(evidence.versionId);
-        if (savedId) evidence.versionId = savedId;
+        if (savedId) {
+          evidence.versionId = savedId;
+          const page = sources.documents
+            .find((d) => d.versionId === savedId)
+            ?.pages.find((p) => p.page === evidence.page);
+          if (page)
+            evidence.quote = restoreLineNumbers(page.text, evidence.quote);
+        }
       }
       return {
         status: "proposed",

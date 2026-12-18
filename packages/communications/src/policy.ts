@@ -102,12 +102,18 @@ export async function recipientPolicy(
     !canonical && Array.isArray(details.contacts) ? details.contacts : [];
   const clients =
     !canonical && Array.isArray(details.clients) ? details.clients : [];
+  const agentFields = { id: true, email: true, name: true } as const;
   const agent = matter.agentId
     ? await db.user.findUnique({
         where: { id: matter.agentId },
-        select: { id: true, email: true, name: true },
+        select: agentFields,
       })
-    : null;
+    : matter.agentRosterId
+      ? await db.rosterAgent.findUnique({
+          where: { id: matter.agentRosterId, archivedAt: null },
+          select: agentFields,
+        })
+      : null;
   const normalize = (a: unknown) => {
     const p = email.safeParse(a);
     return p.success ? p.data : null;
@@ -130,7 +136,8 @@ export async function recipientPolicy(
     if (source === "client" || isClientRole(item.role))
       clientEmails.add(address);
   };
-  if (agent) addAssociation(agent.email.toLowerCase(), "agent", agent);
+  const agentAddress = normalize(agent?.email?.trim());
+  if (agent && agentAddress) addAssociation(agentAddress, "agent", agent);
   for (const contact of storedContacts) {
     const address = normalize(contact.email);
     if (!address) continue;
@@ -178,16 +185,20 @@ export async function recipientPolicy(
       "CLIENT_CONTACT_RESTRICTED",
       "This file requests contact through the agent. Review and approve direct contact for this email before sending.",
     );
-  const copyAddress =
-    details.directContact === "copy_agent" && includesClient
-      ? agent?.email.toLowerCase()
-      : undefined;
+  const copyAgent = details.directContact === "copy_agent" && includesClient;
+  if (copyAgent && (matter.agentId || matter.agentRosterId) && !agentAddress)
+    throw new HttpError(
+      422,
+      "AGENT_EMAIL_REQUIRED",
+      "This file requests an agent copy. Check the assigned agent and email address before sending.",
+    );
   if (
-    copyAddress &&
-    !normalizedTo.includes(copyAddress) &&
-    !normalizedCc.includes(copyAddress)
+    copyAgent &&
+    agentAddress &&
+    !normalizedTo.includes(agentAddress) &&
+    !normalizedCc.includes(agentAddress)
   )
-    normalizedCc.push(copyAddress);
+    normalizedCc.push(agentAddress);
   const savedFormerEvidence = asRecord(options.saved);
   const formerRecipientEvidence: Record<string, string> = {};
   for (const address of [...normalizedTo, ...normalizedCc]) {

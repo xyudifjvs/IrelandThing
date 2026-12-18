@@ -48,9 +48,12 @@ export function quoteSupportsCivilDate(
     `${monthNumber} ?([/-]) ?${dayNumber} ?\\1 ?${documentedYear}`,
     `(?:${name}|${name.slice(0, 3)})\\.?\\s+${dayNumber}(?:st|nd|rd|th)?,?\\s+${year}`,
   ];
+  // A dash followed by an explicit clock separates two fields, unlike
+  // a trailing numeric fragment such as "05 / 14 / 2027 - 4".
+  const clock = String.raw`(?:[01]?\d|2[0-3]):[0-5]\d\b|(?:0?[1-9]|1[0-2]) ?[ap]\.?m\b`;
   const matches = page.matchAll(
     new RegExp(
-      `(?<!\\d ?[/-] ?)\\b(?:${forms.join("|")})(?=T\\d|\\b)(?! ?[/-] ?\\d)`,
+      `(?<!\\d ?[/-] ?)\\b(?:${forms.join("|")})(?=T\\d|\\b)(?! ?/ ?\\d| ?- ?(?!${clock})\\d)`,
       "gi",
     ),
   );

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { HttpError } from "@weatherly/platform";
+import { quoteSupportsCivilDate } from "../src/creation-extraction/evidence";
 import { assembleCreationSources } from "../src/creation-extraction/source-bundle";
 import { extractCreationProposal } from "../src/creation-extraction/extract";
 import {
@@ -77,6 +78,17 @@ const proposal = {
 };
 
 describe("creation contract extraction", () => {
+  it.each([
+    ["05/14/2027 - 3:00 PM ET", true],
+    ["May 14, 2027 - 3 PM ET", true],
+    ["05 / 14 / 2027 - 15:00", true],
+    ["05 / 14 / 2027 - 4", false],
+    ["05 / 14 / 2027 / 3 PM", false],
+    ["05 / 14 / 2027 - 25:00", false],
+  ] as const)("checks numeric continuations after %s", (text, expected) => {
+    expect(quoteSupportsCivilDate(text, text, "2027-05-14")).toBe(expected);
+  });
+
   it("retains complete spaced form dates but rejects truncated or mismatched citations", () => {
     const text = [
       "Signed 04 / 12 / 2027.",

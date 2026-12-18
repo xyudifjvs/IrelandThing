@@ -77,6 +77,64 @@ const proposal = {
 };
 
 describe("creation contract extraction", () => {
+  it("retains complete spaced form dates but rejects truncated or mismatched citations", () => {
+    const text = [
+      "Signed 04 / 12 / 2027.",
+      "Title 5 / 03 / 27.",
+      "Closing 05 / 14 / 2027.",
+      "Possession 2027 - 05- 16.",
+      "Review 05- 02 -27.",
+      "Deposit 05 / 08 - 27.",
+      "Inspection 06/ 03/ 2027.",
+      "Appraisal 5 / 22 / 27 / 4.",
+      "Application 1 / 5 / 24 / 27.",
+    ].join("\n");
+    const sources = assembleCreationSources(
+      [counter],
+      [
+        {
+          ...counter,
+          processingStatus: "complete",
+          pages: [{ page: 1, text }],
+        },
+      ],
+    );
+    if (!sources) throw new Error("Expected a complete form");
+    const evidence = (quote: string) => ({
+      versionId: counter.versionId,
+      page: 1,
+      quote,
+    });
+    const entries = [
+      ["title_commitment", "2027-05-03", "Title 5 / 03 / 27."],
+      ["closing", "2027-05-14", "Closing 05 / 14 / 2027."],
+      ["possession", "2027-05-16", "Possession 2027 - 05- 16."],
+      ["attorney_review", "2027-05-02", "Review 05- 02 -27."],
+      ["earnest_money_due", "2027-05-08", "Deposit 05 / 08 - 27."],
+      ["inspections", "2020-06-03", "Inspection 06/ 03/ 20"],
+      ["appraisal", "2027-05-22", "Appraisal 5 / 22 / 27"],
+      ["loan_application", "2027-05-24", "5 / 24 / 27."],
+      ["remedies", "2027-05-14", "Closing 05/14/2027."],
+      ["loan_commitment", "2027-05-15", "Closing 05 / 14 / 2027."],
+    ];
+    const parsed = creationProposalSchema.parse({
+      ...proposal,
+      acceptance: {
+        value: { date: "2027-04-12", instant: null },
+        evidence: evidence("Signed 04 / 12 / 2027."),
+      },
+      dates: entries.map(([key, date, quote]) => ({
+        key,
+        date: { date, instant: null },
+        rule: null,
+        evidence: evidence(quote),
+      })),
+    });
+    const result = normalizeCreationProposal(parsed, sources);
+    expect(result.acceptance).toEqual(parsed.acceptance);
+    expect(result.dates).toEqual(parsed.dates.slice(0, 4));
+  });
+
   it("checks the entire cited numeric token and preserves only documented clocks", () => {
     const sources = assembleCreationSources(
       [counter],

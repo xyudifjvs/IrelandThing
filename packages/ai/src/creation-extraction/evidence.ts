@@ -40,14 +40,17 @@ export function quoteSupportsCivilDate(
       : String(year);
   const monthNumber = month < 10 ? `0?${month}` : String(month);
   const dayNumber = day < 10 ? `0?${day}` : String(day);
+  // PDF forms can separate date fields with spaces. Evidence text already
+  // collapses whitespace, so one optional space suffices on either side.
+  // Apply the same spacing to both guards against longer numeric tokens.
   const forms = [
-    date,
-    `${monthNumber}([/-])${dayNumber}\\1${documentedYear}`,
+    date.split("-").join(" ?- ?"),
+    `${monthNumber} ?([/-]) ?${dayNumber} ?\\1 ?${documentedYear}`,
     `(?:${name}|${name.slice(0, 3)})\\.?\\s+${dayNumber}(?:st|nd|rd|th)?,?\\s+${year}`,
   ];
   const matches = page.matchAll(
     new RegExp(
-      `(?<!\\d[/-])\\b(?:${forms.join("|")})(?=T\\d|\\b)(?![/-]\\d)`,
+      `(?<!\\d ?[/-] ?)\\b(?:${forms.join("|")})(?=T\\d|\\b)(?! ?[/-] ?\\d)`,
       "gi",
     ),
   );

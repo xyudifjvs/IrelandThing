@@ -19,6 +19,7 @@ import {
   defaultEmailRecipients,
   emailRoleFamily,
   recipientGreeting,
+  throughAgentPreference,
   type EmailRecipient,
 } from "./recipient-defaults";
 import { ComposerTemplateFields } from "./ComposerTemplateFields";
@@ -117,7 +118,7 @@ export function Composer({
     [error, setError] = useState(""),
     [message, setMessage] = useState(""),
     [dirty, setDirty] = useState(true),
-    [confirmed, setConfirmed] = useState(false),
+    [confirmed, setConfirmed] = useState<false | "standard" | "direct">(false),
     [template, setTemplate] = useState(initialTemplateId || ""),
     [recipientName, setRecipientName] = useState("");
   const previewKey = JSON.stringify([
@@ -198,7 +199,8 @@ export function Composer({
   const servingAgent = users.data?.find(
     (user) => user.id === detail.data?.agentId,
   );
-  const throughAgent = detail.data?.details?.directContact !== "copy_agent";
+  const directContact = detail.data?.details?.directContact;
+  const throughAgent = throughAgentPreference(directContact);
   const canonicalPeople = detail.data?.contacts ?? [];
   const legacyPeople =
     detail.data?.checklistVersion == null && canonicalPeople.length === 0
@@ -215,28 +217,33 @@ export function Composer({
         ] as { name?: string; email?: string; role?: string }[])
       : [];
   const suggestions = [...canonicalPeople, ...legacyPeople].filter(
-    (person) =>
-      person.email &&
-      (!throughAgent || emailRoleFamily(person.role ?? "") !== "client"),
+    (person) => person.email,
   );
-  const clientEmails = [...canonicalPeople, ...legacyPeople]
-    .filter((person) => emailRoleFamily(person.role ?? "") === "client")
-    .map((person) => person.email?.toLowerCase())
-    .filter(Boolean)
-    .join(",");
+  const selected = addresses(to + "," + cc);
+  const clientSelected = suggestions.some(
+    (person) =>
+      emailRoleFamily(person.role ?? "") === "client" &&
+      selected.includes(person.email!.trim().toLowerCase()),
+  );
+  // A saved draft may include a legacy address only the server recognized.
+  // Changing the envelope or the approval type always invalidates approval.
+  const requiresDirectApproval =
+    !dirty && draft?.details?.requiresDirectClientApproval !== undefined
+      ? draft.details.requiresDirectClientApproval
+      : throughAgent && clientSelected;
+  const approvalKind = requiresDirectApproval ? "direct" : "standard";
   useEffect(() => {
-    if (throughAgent || !servingAgent?.email) return;
-    const selected = addresses(to + "," + cc),
-      clients = addresses(clientEmails);
     if (
-      !clients.some((email) => selected.includes(email)) ||
-      selected.includes(servingAgent.email.toLowerCase())
+      directContact !== "copy_agent" ||
+      !servingAgent?.email ||
+      !clientSelected ||
+      addresses(to + "," + cc).includes(servingAgent.email.toLowerCase())
     )
       return;
     setCc(addresses(cc + "," + servingAgent.email).join(", "));
     setDirty(true);
     setConfirmed(false);
-  }, [to, cc, clientEmails, throughAgent, servingAgent?.email]);
+  }, [to, cc, clientSelected, directContact, servingAgent?.email]);
   const existingEmails = new Set(
     [
       ...canonicalPeople.map((person) => person.email),
@@ -545,7 +552,7 @@ export function Composer({
     }
     if (
       sendNow &&
-      (!confirmed ||
+      (confirmed !== approvalKind ||
         !preview ||
         preview.key !== previewKey ||
         preview.missingFields.length ||
@@ -605,8 +612,10 @@ export function Composer({
       );
       if (
         sendNow &&
-        (JSON.stringify(addresses(saved.to.join(","))) !==
-          JSON.stringify(addresses(to)) ||
+        (!!saved.details?.requiresDirectClientApproval !==
+          requiresDirectApproval ||
+          JSON.stringify(addresses(saved.to.join(","))) !==
+            JSON.stringify(addresses(to)) ||
           JSON.stringify(addresses(saved.cc.join(","))) !==
             JSON.stringify(addresses(cc)))
       ) {
@@ -614,7 +623,7 @@ export function Composer({
         await drafts.refresh();
         await onWorkChanged?.();
         setMessage(
-          "The saved contact instructions updated the recipients. Review the displayed recipients and click Send when ready.",
+          "The recipients or contact preference changed. Review them again before sending.",
         );
         return;
       }
@@ -623,7 +632,11 @@ export function Composer({
         setDraft(saved);
         const queued = await mutate<Draft>(
           `/api/v1/communications/drafts/${saved.id}/send`,
-          { revision: saved.revision, confirmed: true },
+          {
+            revision: saved.revision,
+            confirmed: true,
+            ...(confirmed === "direct" ? { confirmDirectClient: true } : {}),
+          },
         );
         loadDraft(queued);
       } else loadDraft(saved);
@@ -739,12 +752,19 @@ export function Composer({
                   fill={() => void fillTemplate()}
                 />
               )}
-              {detail.data && (
+              {(throughAgent || requiresDirectApproval) && (
                 <p className={s.notice}>
-                  Client contact:{" "}
-                  {throughAgent
-                    ? "Only through the agent. Direct client sending is restricted."
-                    : "Copy the agent on direct client communication."}
+                  This file requests contact through the agent. You can select a
+                  client and approve direct contact for this email only.
+                </p>
+              )}
+              {directContact === "copy_agent" && clientSelected && (
+                <p className={s.notice}>
+                  {servingAgent?.email
+                    ? `The file requests a copy for the agent. Check that ${servingAgent.email} is included below.`
+                    : detail.data?.agentId
+                      ? "This file requests a copy for the agent. Check the saved recipients before sending."
+                      : "No agent is assigned to receive a copy of this email."}
                 </p>
               )}
               <div
@@ -931,12 +951,15 @@ export function Composer({
                 <label className={s.todo} style={{ marginTop: 18 }}>
                   <input
                     type="checkbox"
-                    checked={confirmed}
+                    checked={confirmed === approvalKind}
                     disabled={preview?.key !== previewKey}
-                    onChange={(event) => setConfirmed(event.target.checked)}
+                    onChange={(event) =>
+                      setConfirmed(event.target.checked ? approvalKind : false)
+                    }
                   />
-                  I reviewed the filled message, recipients, contact permissions
-                  and attachments.
+                  {requiresDirectApproval
+                    ? "I reviewed the message, recipients and attachments and approve emailing the selected clients directly for this message despite the through-agent preference."
+                    : "I reviewed the filled message, recipients, contact permissions and attachments."}
                 </label>
                 <div
                   className={s.formRow}
@@ -949,7 +972,7 @@ export function Composer({
                       busy ||
                       !matter ||
                       !connected ||
-                      !confirmed ||
+                      confirmed !== approvalKind ||
                       preview?.key !== previewKey ||
                       !!preview?.missingFields.length ||
                       !subject.trim() ||

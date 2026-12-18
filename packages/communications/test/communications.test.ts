@@ -278,7 +278,7 @@ describe("Gmail integration with fake providers and real PostgreSQL", () => {
       "credentials",
     );
   });
-  it("enforces contact restrictions and copy-agent preview, immutable approval, single provider send", async () => {
+  it("checks through-agent exceptions and copy-agent preview, immutable approval, single provider send", async () => {
     const matter = await createMatter(owner, {
       title: "Communication restrictions",
       propertyAddress: "123 Synthetic Mail Lane",
@@ -296,14 +296,29 @@ describe("Gmail integration with fake providers and real PostgreSQL", () => {
       },
     });
     matterIds.push(matter.id);
+    const exception = await service.createDraft(owner, {
+      matterId: matter.id,
+      to: [clientEmail],
+      subject: "Test",
+      body: "Client",
+    });
+    expect(exception.details).toMatchObject({
+      requiresDirectClientApproval: true,
+    });
     await expect(
-      service.createDraft(owner, {
-        matterId: matter.id,
-        to: [clientEmail],
-        subject: "Test",
-        body: "Client",
+      service.queueSend(owner, exception.id, {
+        revision: exception.revision,
+        confirmed: true,
       }),
     ).rejects.toMatchObject({ code: "CLIENT_CONTACT_RESTRICTED" });
+    await expect(
+      service.queueSend(agent, exception.id, {
+        revision: exception.revision,
+        confirmed: true,
+        confirmDirectClient: true,
+      }),
+    ).rejects.toMatchObject({ status: 403 });
+    expect(sends).toBe(0);
     await expect(
       service.createDraft(owner, {
         matterId: matter.id,

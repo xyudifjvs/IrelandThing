@@ -215,7 +215,10 @@ async function dispatchGmail(
       textArray(snapshot.to),
       textArray(snapshot.cc),
       db,
-      { saved: snapshot.formerRecipientEvidence },
+      {
+        saved: snapshot.formerRecipientEvidence,
+        approvedDirectClient: snapshot.approvedDirectClient === true,
+      },
     );
     requireSameRecipients(recipients, {
       to: snapshot.to,

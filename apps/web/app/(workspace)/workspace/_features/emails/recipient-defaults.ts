@@ -2,6 +2,10 @@ import { contactRoleFamily } from "../../../../../../../packages/contacts/src/tr
 
 export type EmailRecipient = { name: string; email: string; role: string };
 
+export function throughAgentPreference(value: unknown) {
+  return value === "through_agent" || value === false;
+}
+
 export function emailRoleFamily(role: string, side?: string) {
   const key = role
     .trim()
@@ -45,7 +49,7 @@ export function defaultEmailRecipients(
     if (
       email &&
       families.has(family) &&
-      (family !== "client" || directContact === "copy_agent") &&
+      (family !== "client" || !throughAgentPreference(directContact)) &&
       !recipients.has(email)
     )
       recipients.set(email, { ...person, email });

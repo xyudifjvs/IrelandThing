@@ -29,8 +29,12 @@ export async function queueSend(
   input: unknown,
 ) {
   assertCoordinator(actor);
-  const { revision: expectedRevision } = z
-    .object({ revision, confirmed: z.literal(true) })
+  const { revision: expectedRevision, confirmDirectClient } = z
+    .object({
+      revision,
+      confirmed: z.literal(true),
+      confirmDirectClient: z.literal(true).optional(),
+    })
     .strict()
     .parse(input);
   const old = await prisma.emailDraft.findUnique({ where: { id } });
@@ -128,7 +132,12 @@ export async function queueSend(
       textArray(old.to),
       textArray(old.cc),
       tx,
-      { saved: details.formerRecipientEvidence },
+      {
+        saved: details.formerRecipientEvidence,
+        approvedDirectClient:
+          details.requiresDirectClientApproval === true &&
+          confirmDirectClient === true,
+      },
     );
     requireSameRecipients(recipients, {
       to: old.to,
@@ -165,6 +174,10 @@ export async function queueSend(
       to: recipients.to,
       cc: recipients.cc,
       recipientEvidence: recipients.recipientEvidence,
+      approvedDirectClient:
+        confirmDirectClient === true &&
+        details.requiresDirectClientApproval === true &&
+        recipients.requiresDirectClientApproval,
       formerRecipientEvidence: recipients.formerRecipientEvidence,
       directoryRecipients: recipients.directoryRecipients,
       subject: old.subject,
@@ -246,7 +259,7 @@ export async function queueSend(
       "EmailDraft",
       id,
       old.matterId,
-      { sendKey },
+      { sendKey, approvedDirectClient: snapshot.approvedDirectClient },
     );
     return tx.emailDraft.findUniqueOrThrow({ where: { id } });
   });

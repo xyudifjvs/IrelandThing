@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { defaultEmailRecipients } from "../../../apps/web/app/(workspace)/workspace/_features/emails/recipient-defaults";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { prisma } from "@weatherly/db";
 import { encryptSecret, type Principal } from "@weatherly/platform";
@@ -306,7 +307,111 @@ it("records a freshly entered former non-client without reviving saved or queued
   });
 });
 
-it("keeps retired client addresses subject to client contact restrictions", async () => {
+it("offers template clients unless the file specifically requests agent-only contact", () => {
+  const buyer = {
+    role: "buyer_client",
+    name: "Buyer",
+    email: "buyer@example.test",
+  };
+  const agent = {
+    role: "my_agent",
+    name: "Agent",
+    email: "agent@example.test",
+  };
+  const defaults = (preference: unknown) =>
+    defaultEmailRecipients([buyer, agent], ["client", "agent"], preference);
+  expect(defaults(undefined)).toEqual([buyer, agent]);
+  expect(defaults("copy_agent")).toEqual([buyer, agent]);
+  expect(defaults("through_agent")).toEqual([agent]);
+  expect(defaults(false)).toEqual([agent]);
+});
+
+it.each([{}, { directContact: "copy_agent" }])(
+  "supports direct, manually approved delivery on files without an assigned agent %j",
+  async (details) => {
+    const matter = await file();
+    await prisma.matter.update({ where: { id: matter.id }, data: { details } });
+    const to = "buyer@example.test";
+    await addMatterPerson(owner, matter.id, {
+      name: "Current buyer",
+      role: "buyer_client",
+      email: to,
+      phone: "",
+    });
+    const before = sent.length;
+    const saved = await draft(matter.id, to);
+    expect(saved.cc).toEqual([]);
+    expect(saved.details).toMatchObject({
+      requiresDirectClientApproval: false,
+    });
+    await expect(
+      service.queueSend(owner, saved.id, {
+        revision: saved.revision,
+        confirmed: false,
+      }),
+    ).rejects.toThrow();
+    const queued = await approve(saved);
+    expect(sent).toHaveLength(before);
+    await dispatch(queued);
+    await dispatch(queued);
+    expect(sent).toHaveLength(before + 1);
+    const raw = Buffer.from(
+      (sent[before] as { raw: string }).raw,
+      "base64url",
+    ).toString();
+    expect(raw).toContain("To: " + to);
+    expect(raw).not.toMatch(/^Cc:/im);
+  },
+);
+
+it("binds the through-agent exception to one approved draft, including clients in Cc", async () => {
+  const matter = await file();
+  await prisma.matter.update({
+    where: { id: matter.id },
+    data: { details: { directContact: "through_agent" } },
+  });
+  const buyer = "buyer@example.test";
+  await addMatterPerson(owner, matter.id, {
+    name: "Current client",
+    role: "client",
+    email: buyer,
+    phone: "",
+  });
+  const before = sent.length;
+  const start = await draft(matter.id, outside);
+  const edited = await service.updateDraft(owner, start.id, {
+    expectedRevision: start.revision,
+    cc: [buyer],
+  });
+  expect(edited.details).toMatchObject({ requiresDirectClientApproval: true });
+  await expect(approve(edited)).rejects.toMatchObject({
+    code: "CLIENT_CONTACT_RESTRICTED",
+  });
+  const queued = await service.queueSend(owner, edited.id, {
+    revision: edited.revision,
+    confirmed: true,
+    confirmDirectClient: true,
+  });
+  expect(queued.details).toMatchObject({
+    approvedSnapshot: { approvedDirectClient: true, cc: [buyer] },
+  });
+  expect(sent).toHaveLength(before);
+  await dispatch(queued);
+  expect(sent).toHaveLength(before + 1);
+  const raw = Buffer.from(
+    (sent[before] as { raw: string }).raw,
+    "base64url",
+  ).toString();
+  expect(raw).toContain("To: " + outside);
+  expect(raw).toContain("Cc: " + buyer);
+  const next = await draft(matter.id, buyer);
+  await expect(approve(next)).rejects.toMatchObject({
+    code: "CLIENT_CONTACT_RESTRICTED",
+  });
+  expect(sent).toHaveLength(before + 1);
+});
+
+it("keeps retired client addresses blocked even when direct contact is allowed", async () => {
   const matter = await file();
   const client = await addMatterPerson(owner, matter.id, {
     name: "Previous client",
@@ -322,7 +427,7 @@ it("keeps retired client addresses subject to client contact restrictions", asyn
     true,
   );
   await expect(draft(matter.id, oldEmail)).rejects.toMatchObject({
-    code: "CLIENT_CONTACT_RESTRICTED",
+    code: "RECIPIENT_RETIRED",
   });
   await prisma.matter.update({
     where: { id: matter.id },

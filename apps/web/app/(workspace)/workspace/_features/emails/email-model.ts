@@ -37,6 +37,7 @@ export type Draft = {
     templateRevision?: number;
     templatePreviewFingerprint?: string;
     templateValues?: Record<string, string>;
+    requiresDirectClientApproval?: boolean;
     reviewNeeded?: boolean;
     mergeError?: string | null;
     templateNeedsRebind?: boolean;

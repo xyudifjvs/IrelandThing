@@ -84,7 +84,12 @@ export async function recipientPolicy(
   to: string[],
   cc: string[],
   db: Prisma.TransactionClient | typeof prisma = prisma,
-  formerRecipients: { entered?: string[]; saved?: unknown } = {},
+  options: {
+    entered?: string[];
+    saved?: unknown;
+    preparingDraft?: true;
+    approvedDirectClient?: boolean;
+  } = {},
 ) {
   const matter = await requireMatter(actor, matterId, false, db);
   const details = asRecord(matter.details);
@@ -154,7 +159,36 @@ export async function recipientPolicy(
   const normalizedCc = [...new Set(cc.map((v) => email.parse(v)))].filter(
     (v) => !normalizedTo.includes(v),
   );
-  const savedFormerEvidence = asRecord(formerRecipients.saved);
+  const includesClient = [...normalizedTo, ...normalizedCc].some((address) =>
+    clientEmails.has(address),
+  );
+  const requiresDirectClientApproval =
+    includesClient &&
+    (details.directContact === "through_agent" ||
+      details.directContact === false);
+  // Only draft preparation can defer the decision. Approval and both dispatch
+  // checks require an explicit exception for this specific reviewed message.
+  if (
+    requiresDirectClientApproval &&
+    !options.preparingDraft &&
+    options.approvedDirectClient !== true
+  )
+    throw new HttpError(
+      403,
+      "CLIENT_CONTACT_RESTRICTED",
+      "This file requests contact through the agent. Review and approve direct contact for this email before sending.",
+    );
+  const copyAddress =
+    details.directContact === "copy_agent" && includesClient
+      ? agent?.email.toLowerCase()
+      : undefined;
+  if (
+    copyAddress &&
+    !normalizedTo.includes(copyAddress) &&
+    !normalizedCc.includes(copyAddress)
+  )
+    normalizedCc.push(copyAddress);
+  const savedFormerEvidence = asRecord(options.saved);
   const formerRecipientEvidence: Record<string, string> = {};
   for (const address of [...normalizedTo, ...normalizedCc]) {
     if (address === "ireland@ireland.com")
@@ -162,12 +196,6 @@ export async function recipientPolicy(
         422,
         "PLACEHOLDER_EMAIL",
         "The preview address cannot receive external messages",
-      );
-    if (details.directContact !== "copy_agent" && clientEmails.has(address))
-      throw new HttpError(
-        403,
-        "CLIENT_CONTACT_RESTRICTED",
-        "This matter permits client contact only through the agent",
       );
     const retirements = retired.get(address);
     if (retirements && !associations.has(address)) {
@@ -178,7 +206,7 @@ export async function recipientPolicy(
         !canonical ||
         clientEmails.has(address) ||
         (savedFormerEvidence[address] !== evidence &&
-          !formerRecipients.entered?.includes(address))
+          !options.entered?.includes(address))
       )
         throw new HttpError(
           409,
@@ -194,26 +222,11 @@ export async function recipientPolicy(
         "Save the recipient as a matter contact before sending",
       );
   }
-  if (
-    details.directContact === "copy_agent" &&
-    [...normalizedTo, ...normalizedCc].some((v) => clientEmails.has(v))
-  ) {
-    if (!agent)
-      throw new HttpError(
-        422,
-        "AGENT_REQUIRED",
-        "Assign an agent before contacting the client",
-      );
-    if (
-      !normalizedTo.includes(agent.email.toLowerCase()) &&
-      !normalizedCc.includes(agent.email.toLowerCase())
-    )
-      normalizedCc.push(agent.email.toLowerCase());
-  }
   return {
     matter,
     to: normalizedTo,
     cc: normalizedCc,
+    requiresDirectClientApproval,
     formerRecipientEvidence,
     recipientEvidence: createHash("sha256")
       .update(

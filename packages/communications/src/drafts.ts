@@ -155,6 +155,7 @@ export async function createDraft(
       data.cc,
       tx,
       {
+        preparingDraft: true,
         // A scratch API request without composer defaults supplies its own addresses.
         entered:
           data.enteredRecipients ??
@@ -200,6 +201,7 @@ export async function createDraft(
               }
             : null,
           recipientEvidence: recipients.recipientEvidence,
+          requiresDirectClientApproval: recipients.requiresDirectClientApproval,
           formerRecipientEvidence: recipients.formerRecipientEvidence,
           knownRecipients: recipients.knownRecipients,
           templateId: data.templateId || null,
@@ -362,7 +364,11 @@ export async function updateDraft(
       patch.to || textArray(old.to),
       patch.cc || textArray(old.cc),
       tx,
-      { saved: details.formerRecipientEvidence, entered: enteredRecipients },
+      {
+        preparingDraft: true,
+        saved: details.formerRecipientEvidence,
+        entered: enteredRecipients,
+      },
     );
     const removedRecipients = textArray(details.knownRecipients);
     if (
@@ -405,6 +411,7 @@ export async function updateDraft(
               }
             : {}),
           recipientEvidence: recipients.recipientEvidence,
+          requiresDirectClientApproval: recipients.requiresDirectClientApproval,
           formerRecipientEvidence: recipients.formerRecipientEvidence,
           knownRecipients: recipients.knownRecipients,
           sendFailure: null,

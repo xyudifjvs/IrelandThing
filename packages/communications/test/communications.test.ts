@@ -636,6 +636,141 @@ describe("Gmail integration with fake providers and real PostgreSQL", () => {
       }),
     ).toBe(1);
   });
+  it("checks the Gmail cutoff before fetching MIME on list, label changes, new mail and resync", async () => {
+    const cutoff = Math.floor(Date.now() / 1000) - 60;
+    const query = `after:${cutoff}`;
+    const createdAt = cutoff * 1000 + 500;
+    const old = String(createdAt - 1),
+      fresh = String(createdAt + 1);
+    const dates: Record<string, string | undefined> = {
+      old,
+      boundary: String(createdAt),
+      missing: undefined,
+      invalid: "1e15",
+      stale: fresh,
+      initial: fresh,
+      incoming: fresh,
+    };
+    const rawRequests: string[] = [];
+    const idFor = (name: string) => `${name}-${suffix}`;
+    const entry = (name: string) => ({
+      message: { id: idFor(name), threadId: suffix },
+    });
+    let historyExpired = false;
+    const scoped = createCommunicationsService({
+      config,
+      provider: {
+        ...provider,
+        async request<T>(_tokens: Credentials, path: string) {
+          const { pathname, searchParams } = new URL(
+            path,
+            "https://fake.invalid",
+          );
+          let data: unknown;
+          if (pathname === "/profile")
+            data = { emailAddress: mail, historyId: "700" };
+          else if (pathname === "/messages") {
+            expect(searchParams.get("q")).toBe(query);
+            data = {
+              messages: ["old", "boundary", "initial"].map(
+                (name) => entry(name).message,
+              ),
+            };
+          } else if (pathname === "/history") {
+            if (historyExpired)
+              throw new HttpError(
+                404,
+                "GMAIL_NOT_FOUND",
+                "Synthetic expired cursor",
+              );
+            data = {
+              historyId: "701",
+              history: [
+                {
+                  messagesAdded: ["old", "stale", "incoming"].map(entry),
+                  labelsAdded: ["boundary", "missing"].map(entry),
+                  labelsRemoved: ["invalid", "incoming"].map(entry),
+                },
+              ],
+            };
+          } else {
+            const id = pathname.slice("/messages/".length);
+            const name = id.split("-")[0];
+            const internalDate = dates[name];
+            if (searchParams.get("format") === "raw") {
+              rawRequests.push(name);
+              data = {
+                id,
+                threadId: suffix,
+                internalDate: name === "stale" ? old : internalDate,
+                raw: Buffer.from(
+                  `From: ${lenderEmail}\r\nTo: ${mail}\r\nSubject: Test cutoff\r\n\r\nSynthetic.`,
+                ).toString("base64url"),
+              };
+            } else {
+              expect(searchParams.get("fields")).toBe("id,internalDate");
+              data = { id, internalDate };
+            }
+          }
+          return { data: data as T, tokens };
+        },
+      },
+    });
+    const sync = createCommunicationJobHandlers(scoped)["gmail.sync"];
+    const previous = process.env.GMAIL_IMPORT_QUERY;
+    const previousNewOnly = process.env.GMAIL_NEW_ONLY;
+    process.env.GMAIL_NEW_ONLY = "true";
+    try {
+      const state = new URL((await scoped.connect(owner)).url).searchParams.get(
+        "state",
+      )!;
+      await scoped.callback(owner, { state, code: "synthetic-code" });
+      await prisma.integrationConnection.update({
+        where: { provider_ownerId: { provider: "gmail", ownerId } },
+        data: { createdAt: new Date(createdAt), cursor: null },
+      });
+      process.env.GMAIL_IMPORT_QUERY = "all";
+      await expect(sync({ ownerId })).rejects.toMatchObject({
+        code: "IMPORT_SCOPE_REQUIRED",
+      });
+      process.env.GMAIL_IMPORT_QUERY = `after:${cutoff - 60}`;
+      await expect(sync({ ownerId })).resolves.toMatchObject({
+        imported: 1,
+        cursor: "700",
+      });
+      await expect(sync({ ownerId })).resolves.toMatchObject({
+        imported: 1,
+        cursor: "701",
+      });
+      process.env.GMAIL_IMPORT_QUERY = `after:${cutoff + 1}`;
+      await expect(sync({ ownerId })).resolves.toMatchObject({
+        imported: 0,
+        cursor: "701",
+      });
+      process.env.GMAIL_IMPORT_QUERY = `after:${cutoff - 60}`;
+      historyExpired = true;
+      await expect(sync({ ownerId })).resolves.toMatchObject({
+        resyncRequired: true,
+      });
+      await expect(sync({ ownerId })).resolves.toMatchObject({
+        imported: 1,
+        cursor: "700",
+      });
+      expect(rawRequests).toEqual(["initial", "stale", "incoming", "initial"]);
+      const saved = await prisma.emailMessage.findMany({
+        where: { providerMessageId: { in: Object.keys(dates).map(idFor) } },
+        select: { providerMessageId: true },
+      });
+      expect(saved.map((m) => m.providerMessageId).sort()).toEqual(
+        ["incoming", "initial"].map(idFor),
+      );
+    } finally {
+      if (previous === undefined) delete process.env.GMAIL_IMPORT_QUERY;
+      else process.env.GMAIL_IMPORT_QUERY = previous;
+      if (previousNewOnly === undefined) delete process.env.GMAIL_NEW_ONLY;
+      else process.env.GMAIL_NEW_ONLY = previousNewOnly;
+    }
+  });
   it("clears sharing on rematch and derives portal subjects only from visible messages", async () => {
     const first = matterIds[0];
     const second = await createMatter(owner, {

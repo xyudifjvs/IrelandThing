@@ -69,16 +69,40 @@ function addresses(value: unknown): string[] {
     .map((a) => a.address?.toLowerCase())
     .filter((s): s is string => !!s);
 }
+function afterCutoff(
+  message: { id: string; internalDate?: string },
+  id: string,
+  cutoffMs: number,
+) {
+  const date = message.internalDate;
+  return (
+    message.id === id &&
+    typeof date === "string" &&
+    /^\d+$/.test(date) &&
+    new Date(Number(date)).getTime() > cutoffMs
+  );
+}
 export function createCommunicationJobHandlers(
   service: CommunicationsService,
   options: { store?: ObjectStore } = {},
 ) {
   const store = options.store || createObjectStore();
-  async function ingest(actor: Principal, id: string) {
+  async function ingest(actor: Principal, id: string, cutoffMs?: number) {
+    const resource = `/messages/${encodeURIComponent(id)}`;
+    if (cutoffMs !== undefined) {
+      // History includes label edits on old mail and cannot take a search
+      // query. Ask for only the immutable ID and Gmail timestamp before MIME.
+      const metadata = await service.request<
+        Pick<GmailMessage, "id" | "internalDate">
+      >(actor.id, `${resource}?fields=id%2CinternalDate`);
+      if (!afterCutoff(metadata, id, cutoffMs)) return false;
+    }
     const message = await service.request<GmailMessage>(
       actor.id,
-      `/messages/${encodeURIComponent(id)}?format=raw`,
+      `${resource}?format=raw`,
     );
+    if (cutoffMs !== undefined && !afterCutoff(message, id, cutoffMs))
+      return false;
     if (!message.raw)
       throw new HttpError(
         502,
@@ -311,6 +335,7 @@ export function createCommunicationJobHandlers(
       where: { id: thread.id },
       data: { updatedAt: new Date() },
     });
+    return true;
   }
   async function sync(payload: unknown) {
     const { ownerId } = ownerInput.parse(payload);
@@ -374,6 +399,22 @@ export function createCommunicationJobHandlers(
     let pages = 0;
     let imported = 0;
     try {
+      let query = process.env.GMAIL_IMPORT_QUERY;
+      let cutoffMs: number | undefined;
+      if (process.env.GMAIL_NEW_ONLY === "true") {
+        const after = /^after:(\d+)$/i.exec(query?.trim() ?? "");
+        const configuredMs = after ? Number(after[1]) * 1000 : NaN;
+        if (!Number.isSafeInteger(configuredMs))
+          throw new HttpError(
+            503,
+            "IMPORT_SCOPE_REQUIRED",
+            "New mail only requires a Gmail import query of after:<epoch seconds>.",
+          );
+        // Keep the same lower bound on retries and after a history reset. Gmail
+        // accepts whole seconds in searches, so recheck milliseconds at ingest.
+        cutoffMs = Math.max(configuredMs, connection.createdAt.getTime());
+        query = `after:${Math.floor(cutoffMs / 1000)}`;
+      }
       if (cursor) {
         let pageToken: string | undefined =
           typeof details.historyPageToken === "string"
@@ -411,8 +452,7 @@ export function createCommunicationJobHandlers(
           for (const id of changed) {
             try {
               await heartbeat();
-              await ingest(actor, id);
-              imported++;
+              if (await ingest(actor, id, cutoffMs)) imported++;
             } catch (error) {
               if (!(
                 error instanceof HttpError && error.code === "GMAIL_NOT_FOUND"
@@ -436,7 +476,6 @@ export function createCommunicationJobHandlers(
           });
         } while (pageToken && pages < 20);
       } else {
-        const query = process.env.GMAIL_IMPORT_QUERY;
         if (!query)
           throw new HttpError(
             503,
@@ -459,8 +498,7 @@ export function createCommunicationJobHandlers(
           );
           for (const m of response.messages || []) {
             await heartbeat();
-            await ingest(actor, m.id);
-            imported++;
+            if (await ingest(actor, m.id, cutoffMs)) imported++;
           }
           pageToken = response.nextPageToken;
           pages++;

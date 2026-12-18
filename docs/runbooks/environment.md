@@ -23,6 +23,7 @@ This maps application code to deployment settings. It contains no credentials. P
 | `OPENROUTER_ZDR_APPROVED`, `OPENROUTER_ACCOUNT_PRIVACY_VERIFIED`                         | API, worker                     | Verified ZDR/privacy gate; both must be `true` only after real verification                                                  |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GMAIL_REDIRECT_URI`                         | API, worker                     | Approved Google OAuth app, public callback URL                                                                               |
 | `GMAIL_MAILBOX`, `GMAIL_ENABLED`, `OUTBOUND_EMAIL_ENABLED`                               | API, worker                     | Real approved mailbox; sending must remain disabled until authorized                                                         |
+| `GMAIL_NEW_ONLY`, `GMAIL_IMPORT_QUERY`                                                    | worker                          | With `true`, use `after:<Unix seconds>`. Sync only mail newer than both that instant and the original mailbox connection.      |
 | `GMAIL_PUBSUB_TOPIC`                                                                     | API, worker if enabled          | Approved watch topic; otherwise documented polling/recovery behavior                                                         |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`                                             | API, worker                     | Ireland's own future account only, initially its test environment                                                            |
 | `DOTLOOP_CLIENT_ID`, `DOTLOOP_CLIENT_SECRET` and approved redirect setting               | API, worker                     | Verified Dotloop account/API access; confirm final adapter variables against B06                                             |
@@ -37,3 +38,20 @@ Use separate credentials for each environment. The placeholder `ireland@ireland.
 # Calendly account configuration
 
 The API reads `CALENDLY_EVENT_URL` for the public embed and `CALENDLY_EVENT_TYPE_URI` / `CALENDLY_WEBHOOK_SIGNING_KEY` for verified synchronization. `CALENDLY_API_TOKEN` is an optional older-payload read fallback. Ireland’s approved event URL and event-type URI are installed on the API; signing key/subscription remain unconfigured. Never expose the signing key/token to the web app. See [calendly.md](calendly.md) for plan requirements, signed callbacks, rollout and native Calendly agreement-email setup.
+
+## Gmail without a historical import
+
+Set `GMAIL_NEW_ONLY=true` on the worker and set `GMAIL_IMPORT_QUERY` to
+`after:<Unix seconds>` using the approved start time. Check that the worker
+runs the version with the cutoff check before authorizing Gmail in Weatherly.
+Leave the HTO alias and optional sender-settings scope unconnected when only
+the primary mailbox is approved.
+
+The worker checks Gmail's internal timestamp before retrieving a message body
+and before saving it. This also applies to label changes and recovery after
+an expired history cursor. Reconnecting the same mailbox retains its initial
+creation time. Advance the configured timestamp if a later start is required.
+A rollback to an older worker can remove these protections. Pause sync before
+such a rollback. With no watch topic the worker polls every five minutes after
+a successful sync. Verify the coordinator's connection status and last sync
+separately from any approved send test.

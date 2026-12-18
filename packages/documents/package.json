@@ -5,6 +5,7 @@
   "type": "module",
   "exports": "./src/index.ts",
   "dependencies": {
-    "jszip": "3.10.2"
+    "jszip": "3.10.2",
+    "pdfjs-dist": "5.4.296"
   }
 }

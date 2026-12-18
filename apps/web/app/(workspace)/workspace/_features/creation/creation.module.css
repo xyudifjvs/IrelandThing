@@ -158,6 +158,43 @@
   align-items: center;
 }
 
+.dateField {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.linkedDeadline,
+.dateEvidence {
+  color: var(--weatherly-color-accent, #205560);
+  line-height: 1.4;
+  font-size: 0.83rem;
+}
+
+.linkedDeadline span {
+  display: block;
+  color: var(--weatherly-color-ink, #16252e);
+}
+
+.deliveryNotice {
+  border-inline-start: 3px solid var(--weatherly-color-accent, #205560);
+  padding-inline-start: 0.65rem;
+  line-height: 1.4;
+  font-weight: 600;
+}
+
+.dateEvidence summary {
+  cursor: pointer;
+}
+
+.dateEvidence blockquote {
+  color: var(--weatherly-color-ink, #16252e);
+  margin: 0.45rem 0;
+  padding-inline-start: 0.65rem;
+  border-inline-start: 2px solid var(--weatherly-color-border, #d7e0e1);
+}
+
 .person {
   min-width: 0;
   border: 1px solid var(--weatherly-color-border, #d7e0e1);

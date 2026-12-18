@@ -78,6 +78,7 @@ export function suggestFacts(
   proposal: CreationProposal | null,
 ): ReviewFacts {
   return {
+    deadlineTimeZone: "America/New_York",
     ...(proposal?.propertyAddress
       ? { propertyAddress: proposal.propertyAddress.value }
       : {}),
@@ -179,23 +180,19 @@ export function assembleDates(
 }
 
 export function previewDates(facts: ReviewFacts, dates: ChecklistDateInput[]) {
-  try {
-    const result = buildChecklistSeed({
-      side: facts.side ?? "buyer",
-      purchaseType: facts.purchaseType ?? null,
-      acceptance: facts.acceptance ?? null,
-      timeZone: facts.deadlineTimeZone ?? null,
-      dates,
-    });
-    return new Map(
-      [...result.steps, ...result.hiddenAnchors].map((item) => [
-        item.key,
-        item.due,
-      ]),
-    );
-  } catch {
-    return new Map<string, never>();
-  }
+  const result = buildChecklistSeed({
+    side: facts.side ?? "buyer",
+    purchaseType: facts.purchaseType ?? null,
+    acceptance: facts.acceptance ?? null,
+    timeZone: facts.deadlineTimeZone ?? null,
+    dates,
+  });
+  return new Map(
+    [...result.steps, ...result.hiddenAnchors].map((item) => [
+      item.key,
+      item.due,
+    ]),
+  );
 }
 
 export function requestKey(scope: string) {

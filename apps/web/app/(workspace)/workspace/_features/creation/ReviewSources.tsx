@@ -1,5 +1,6 @@
 "use client";
 
+import { extractionMessage } from "./extraction-message";
 import { useRef } from "react";
 import { validateDocumentFile } from "../../../../_lib/document-uploads";
 import { api } from "../../_components/data";
@@ -129,17 +130,7 @@ export function ReviewSources({
         />
       </label>
       <div className={s.actions}>
-        <span role="status">
-          {running
-            ? "Reading contract dates…"
-            : status === "unavailable"
-              ? "Extraction is unavailable. You can enter the dates."
-              : status === "skipped"
-                ? "Extraction skipped."
-                : status === "proposed"
-                  ? "Suggested dates are ready to review."
-                  : ""}
-        </span>
+        <span role="status">{extractionMessage(review.extraction)}</span>
         {review.sources.length > 0 && (
           <button
             type="button"
@@ -160,8 +151,7 @@ export function ReviewSources({
             Skip extraction
           </button>
         ) : (
-          review.sources.length > 0 &&
-          status !== "proposed" && (
+          review.sources.length > 0 && (
             <button
               type="button"
               className={s.secondary}

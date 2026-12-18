@@ -239,7 +239,12 @@ describe("creation contract extraction", () => {
     expect(sources?.documents.flatMap(({ pages }) => pages)).toHaveLength(3);
     const result = await extractCreationProposal(sources, {
       generate: async ({ instructions, schema, data }) => {
-        expect(data).toEqual(sources);
+        expect(data).toEqual({
+          documents: [
+            { documentId: "D1", versionId: "V1", pages: packets[0].pages },
+            { documentId: "D2", versionId: "V2", pages: packets[1].pages },
+          ],
+        });
         expect(instructions).toContain(
           "express signed Remedies and Title Commitment terms",
         );
@@ -250,11 +255,15 @@ describe("creation contract extraction", () => {
                 key: "purchasePriceCents",
                 value: "33000000",
                 instant: "",
-                evidence: proposal.purchasePriceCents.evidence,
+                evidence: {
+                  ...proposal.purchasePriceCents.evidence,
+                  versionId: "V2",
+                },
               },
             ],
             dates: proposal.dates.map((date) => ({
               ...date,
+              evidence: { ...date.evidence, versionId: "V2" },
               date: date.date.date,
               instant: "",
               rule: { kind: "none", offsets: [] },

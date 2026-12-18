@@ -45,7 +45,7 @@ async function fixture(owned: boolean) {
       size: 70,
       version: 1,
       processingStatus: "complete",
-      pages: [{ page: 1, text: "Synthetic contract" }],
+      pages: [{ page: 1, layoutVersion: 1, text: "Synthetic contract" }],
     },
   });
   const job = { reviewId: review.id, generation: 1 };

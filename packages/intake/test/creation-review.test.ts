@@ -146,7 +146,9 @@ describe("creation review", () => {
       where: { id: pinned.versionId },
       data: {
         processingStatus: "complete",
-        pages: [{ page: 1, text: "Synthetic signed contract" }],
+        pages: [
+          { page: 1, layoutVersion: 1, text: "Synthetic signed contract" },
+        ],
       },
     });
     const saved = await saveCreationReview(owner, open.id, {

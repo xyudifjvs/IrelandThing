@@ -1,7 +1,7 @@
 import path from "node:path";
 import mammoth from "mammoth";
-import { PDFParse } from "pdf-parse";
 import { HttpError } from "@weatherly/platform";
+import { extractPdf } from "./pdf-layout";
 
 function validateDocxArchive(bytes: Buffer) {
   if (bytes.length < 22)
@@ -101,29 +101,7 @@ export async function extractDocument(bytes: Buffer, mime: string) {
       error:
         "Image original saved; OCR must use the approved OpenRouter gateway",
     };
-  if (mime === "application/pdf") {
-    const parser = new PDFParse({ data: bytes });
-    try {
-      const info = await parser.getInfo();
-      if (info.total > 250)
-        throw new HttpError(
-          413,
-          "TOO_MANY_PAGES",
-          "Split PDF files longer than 250 pages",
-        );
-      const result = await parser.getText();
-      return {
-        text: result.text,
-        pages: result.pages.map((p) => ({ page: p.num, text: p.text })),
-        status: result.text.trim() ? "complete" : "needs_ocr",
-        error: result.text.trim()
-          ? null
-          : "This scanned PDF has no extractable text; AI/OCR review must use the approved OpenRouter gateway",
-      };
-    } finally {
-      await parser.destroy();
-    }
-  }
+  if (mime === "application/pdf") return extractPdf(bytes);
   const result = await mammoth.extractRawText({ buffer: bytes });
   return {
     text: result.value,

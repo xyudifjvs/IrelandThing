@@ -3,6 +3,7 @@ import { sourceVersionSchema } from "@weatherly/platform/handoff-contracts";
 import { z } from "zod";
 import { assembleCreationSources } from "./source-bundle";
 import { extractCreationProposal } from "./extract";
+import { refreshLayouts } from "./refresh-layout";
 import { creationPromptVersion } from "./prompt";
 
 const jobSchema = z
@@ -107,6 +108,9 @@ export async function processCreationExtraction(
           select: {
             id: true,
             documentId: true,
+            objectKey: true,
+            checksum: true,
+            document: { select: { mimeType: true } },
             processingStatus: true,
             pages: true,
           },
@@ -119,23 +123,36 @@ export async function processCreationExtraction(
     return {
       endsAt,
       ownerId: review.ownerId,
-      sources: pins.success
-        ? assembleCreationSources(
-            pins.data,
-            versions.map(({ id, ...version }) => ({
-              ...version,
-              versionId: id,
-            })),
-          )
-        : null,
+      pins: pins.success ? pins.data : [],
+      versions: versions.map(({ id, ...version }) => ({
+        ...version,
+        versionId: id,
+      })),
     };
   });
   if (!claim) return { status: "skipped" } as const;
 
+  let sources = assembleCreationSources(claim.pins, claim.versions);
+  if (sources) {
+    try {
+      if (await refreshLayouts(claim.versions)) {
+        // Avoid sending a stale packet if access, generation or state changed during blob reads.
+        const current = await prisma.$transaction((tx) =>
+          loadCurrentReview(tx, job),
+        );
+        if (!current || current.ownerId !== claim.ownerId)
+          return { status: "skipped" } as const;
+        sources = assembleCreationSources(claim.pins, claim.versions);
+      }
+    } catch {
+      // Do not forward a partial packet, stale text or storage error to the model.
+      sources = null;
+    }
+  }
   const remaining = claim.endsAt - Date.now();
   const outcome =
     remaining > 0
-      ? await extract(claim.sources, { signal: AbortSignal.timeout(remaining) })
+      ? await extract(sources, { signal: AbortSignal.timeout(remaining) })
       : ({ status: "unavailable", reason: "interrupted" } as const);
 
   return prisma.$transaction(async (tx) => {

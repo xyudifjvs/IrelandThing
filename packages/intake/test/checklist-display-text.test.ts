@@ -114,6 +114,77 @@ const dates: ChecklistDateInput[] = [
 ];
 
 describe("checklist date and display text", () => {
+  it("stores the previewed date and its approved calculation on a single creation confirmation", async () => {
+    const review = await startCreationReview(owner, {
+      requestId: randomUUID(),
+    });
+    const linked: ChecklistDateInput = {
+      key: "final_walkthrough",
+      value: null,
+      rule: {
+        kind: "relative",
+        offset: {
+          anchor: { kind: "step", key: "closing" },
+          amount: -2,
+          unit: "days",
+          counting: "unspecified",
+          rollover: "unspecified",
+          calendar: null,
+        },
+      },
+    };
+    const inputs = [linked, ...dates.filter((item) => item.key === "closing")];
+    const saved = await saveCreationReview(owner, review.id, {
+      expectedRevision: review.revision,
+      dates: inputs,
+    });
+    const resumed = await readCreationReview(owner, review.id);
+    expect(resumed.dates).toEqual(inputs);
+    const facts = {
+      title: "Synthetic relative date",
+      propertyAddress: "1 Synthetic Lane",
+      side: "seller" as const,
+      agentId: agent.id,
+      agentRosterId: null,
+      purchaseType: "financed" as const,
+      purchasePriceCents: null,
+      acceptance: null,
+      deadlineTimeZone: "America/New_York",
+    };
+    const preview = previewDates(facts, resumed.dates).get("final_walkthrough");
+    expect(preview?.date).toBe("2026-08-28");
+    const { matterId } = await confirmCreationReview(
+      owner,
+      review.id,
+      {
+        requestId: randomUUID(),
+        expectedRevision: saved.revision,
+        business: { business: "hto", packageCode: "hto_included" },
+        facts,
+        people: [],
+        dates: resumed.dates,
+      },
+      {
+        seedChecklist: seedMatterChecklist,
+        seedPeople: async () => {},
+        afterConfirm: async () => {},
+      },
+    );
+    createdMatterIds.add(matterId);
+    const task = await prisma.task.findFirstOrThrow({
+      where: { matterId, stepKey: "final_walkthrough" },
+    });
+    expect(task.dueDate).toBe(preview?.date);
+    expect(task.dateRule).toMatchObject({
+      kind: "relative",
+      offset: {
+        counting: "calendar",
+        rollover: "none",
+        amount: -2,
+        anchor: { kind: "step", key: "closing" },
+      },
+    });
+  });
   it.each([false, true])(
     "saves, resumes, and confirms date/text entries with intake=%s",
     async (withIntake) => {

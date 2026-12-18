@@ -1,5 +1,6 @@
 import type {
   ChecklistDateInput,
+  ChecklistDateRule,
   DateValue,
   TransactionSide,
 } from "@weatherly/platform/handoff-contracts";
@@ -8,6 +9,7 @@ import { resolveChecklistDates } from "../date-graph/resolve";
 import {
   ChecklistDateError,
   type ChecklistDateNode,
+  type DateOffset,
 } from "../date-graph/types";
 import {
   checklistTemplate,
@@ -23,6 +25,33 @@ export type ChecklistSeed = {
   timeZone: string | null;
   dates: readonly ChecklistDateInput[];
 };
+
+// The creation review shows these defaults before confirmation. Resolve only
+// the missing policies on an existing rule. Persist the same concrete rule
+// so later edits to its anchor reproduce the preview without changing older files.
+export function creationOffset(offset: DateOffset): DateOffset {
+  return {
+    ...offset,
+    counting: offset.counting === "unspecified" ? "calendar" : offset.counting,
+    rollover: offset.rollover === "unspecified" ? "none" : offset.rollover,
+  };
+}
+
+function creationRule(
+  rule: ChecklistDateRule | null,
+): ChecklistDateRule | null {
+  if (rule?.kind === "relative")
+    return { ...rule, offset: creationOffset(rule.offset) };
+  if (rule?.kind === "earliest")
+    return {
+      ...rule,
+      offsets: [
+        creationOffset(rule.offsets[0]),
+        creationOffset(rule.offsets[1]),
+      ],
+    };
+  return rule;
+}
 
 export function buildChecklistSeed(input: ChecklistSeed) {
   const templates = checklistTemplate(input.side, input.purchaseType);
@@ -61,7 +90,7 @@ export function buildChecklistSeed(input: ChecklistSeed) {
       status: (date?.notNeeded ?? template.notNeeded) ? "not_needed" : "open",
       due: date?.value ?? null,
       actual: null,
-      rule: date?.rule ?? null,
+      rule: creationRule(date?.rule ?? null),
     };
   }
 

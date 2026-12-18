@@ -18,6 +18,7 @@ import {
   assembleDates,
   forgetRequestKey,
   isExtracting,
+  previewDates,
   requestKey,
   reviewEndpoint,
   suggestFacts,
@@ -64,6 +65,16 @@ export function CreationReview({
   for (const item of Object.values(dateEdits))
     dateOverrides.set(item.key, item);
   const dates = assembleDates(facts, [...dateOverrides.values()], proposal);
+  let displayDates: ReturnType<typeof previewDates> | undefined;
+  let dateError = "";
+  try {
+    displayDates = previewDates(facts, dates);
+  } catch (reason) {
+    dateError =
+      reason instanceof Error
+        ? reason.message
+        : "Check the deadline rules and timezone.";
+  }
   const price =
     priceEdit ??
     (facts.purchasePriceCents == null
@@ -187,6 +198,7 @@ export function CreationReview({
   }
 
   async function confirm() {
+    if (dateError) throw Error(dateError);
     const address = facts.propertyAddress?.trim();
     if (!business || !address)
       throw Error("Choose a business and enter the property address.");
@@ -275,6 +287,9 @@ export function CreationReview({
             business={business}
             price={price}
             dates={dates}
+            displayDates={displayDates}
+            dateError={dateError}
+            review={review}
             onFacts={(edit) =>
               setFactEdits((current) => ({ ...current, ...edit }))
             }
@@ -329,7 +344,7 @@ export function CreationReview({
           <button
             type="submit"
             className={s.primary}
-            disabled={busy || stale || extracting}
+            disabled={busy || stale || extracting || !!dateError}
           >
             Confirm &amp; create transaction
           </button>

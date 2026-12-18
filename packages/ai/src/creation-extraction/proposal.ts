@@ -4,6 +4,7 @@ import {
   dateValueSchema,
   entityIdSchema,
 } from "@weatherly/platform/handoff-contracts";
+import { supportsOffset } from "./relative-evidence";
 import type { CreationSources } from "./source-bundle";
 import {
   normalizeEvidenceText,
@@ -62,6 +63,7 @@ export const creationProposalSchema = z
     propertyAddress: supported(z.string().trim().min(1).max(500)),
     purchasePriceCents: supported(cents),
     acceptance: supported(dateValueSchema),
+    acceptanceNeedsDelivery: z.boolean().optional(),
     buyers: z.array(supported(name).unwrap()).max(20),
     sellers: z.array(supported(name).unwrap()).max(20),
     earnestMoneyCents: supported(cents),
@@ -145,6 +147,16 @@ export function normalizeCreationProposal(
       acceptance && proposal.acceptance
         ? { ...proposal.acceptance, value: acceptance }
         : null,
+    ...(acceptance &&
+    sources.documents.some(({ pages }) =>
+      pages.some(({ text }) =>
+        /date of acceptance[\s\S]{0,185}?(?:executed|signed)[\s\S]{0,105}?deliver(?:ed|y)/i.test(
+          text,
+        ),
+      ),
+    )
+      ? { acceptanceNeedsDelivery: true }
+      : {}),
     buyers: proposal.buyers.filter(readEvidence),
     sellers: proposal.sellers.filter(readEvidence),
     earnestMoneyCents: verifiedMoney(proposal.earnestMoneyCents),
@@ -156,7 +168,14 @@ export function normalizeCreationProposal(
     dates: proposal.dates.flatMap<CreationProposal["dates"][number]>((item) => {
       const { rule } = item;
       if (rule && rule.kind !== "fixed") {
-        return readEvidence(item) ? [{ ...item, date: null }] : [];
+        const evidence = readEvidence(item);
+        const offsets = rule.kind === "relative" ? [rule.offset] : rule.offsets;
+        return evidence &&
+          offsets.every((offset) =>
+            supportsOffset(evidence.quote, offset, item.key),
+          )
+          ? [{ ...item, date: null }]
+          : [];
       }
       const date = verifiedDate(item.date, item);
       return date ? [{ ...item, date }] : [];

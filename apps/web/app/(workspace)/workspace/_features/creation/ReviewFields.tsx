@@ -2,10 +2,12 @@
 
 import type {
   ChecklistDateInput,
+  DateValue,
   TransactionBusiness,
 } from "@weatherly/platform/handoff-contracts";
 import { ReviewAgentPicker } from "./ReviewAgentPicker";
-import { previewDates, reviewDates, type ReviewFacts } from "./review-model";
+import { reviewDates, type Review, type ReviewFacts } from "./review-model";
+import { DateEvidence, LinkedDeadline } from "./ReviewDateDetails";
 import s from "./creation.module.css";
 import { checklistDateLabel } from "../../../../../../../packages/matters/src/checklist/display";
 
@@ -14,6 +16,9 @@ export function ReviewFields({
   business,
   price,
   dates,
+  review,
+  displayDates,
+  dateError,
   onFacts,
   onBusiness,
   onPrice,
@@ -23,12 +28,17 @@ export function ReviewFields({
   business?: TransactionBusiness;
   price: string;
   dates: ChecklistDateInput[];
+  review: Review;
+  displayDates?: Map<string, DateValue | null>;
+  dateError: string;
   onFacts: (edit: ReviewFacts) => void;
   onBusiness: (choice: TransactionBusiness | undefined) => void;
   onPrice: (price: string) => void;
   onDate: (item: ChecklistDateInput) => void;
 }) {
-  const displayDates = previewDates(facts, dates);
+  const steps = reviewDates(facts);
+  const titles = new Map(steps.map(({ key, title }) => [key, title]));
+  const proposal = review.extraction.proposal;
   return (
     <>
       <section className={s.section} aria-labelledby="creation-details">
@@ -201,25 +211,49 @@ export function ReviewFields({
       <section className={s.section} aria-labelledby="creation-dates">
         <h2 id="creation-dates">Checklist dates</h2>
         <p>
-          Choose a date, enter display text, or use both. Agents and clients see
-          the display text exactly as entered; the selected date powers
-          reminders.
+          Linked deadlines update automatically. Editing a calculated date makes
+          it a fixed date. Use <strong>Confirm &amp; create transaction</strong>{" "}
+          to approve all dates together.
         </p>
+        <small>
+          Dates power reminders. Optional display text changes what agents and
+          clients see.
+        </small>
+        {dateError && (
+          <p role="alert" className={s.error}>
+            Unable to calculate deadlines. {dateError}
+          </p>
+        )}
         <div className={s.grid}>
-          <label>
-            Acceptance date
-            <input
-              type="date"
-              value={facts.acceptance?.date ?? ""}
-              onChange={(event) =>
-                onFacts({
-                  acceptance: event.target.value
-                    ? { date: event.target.value, instant: null }
-                    : null,
-                })
-              }
+          <div className={s.dateField}>
+            <label>
+              Acceptance date
+              <input
+                type="date"
+                value={facts.acceptance?.date ?? ""}
+                onChange={(event) =>
+                  onFacts({
+                    acceptance: event.target.value
+                      ? { date: event.target.value, instant: null }
+                      : null,
+                  })
+                }
+              />
+            </label>
+            {proposal?.acceptanceNeedsDelivery &&
+              proposal.acceptance &&
+              facts.acceptance?.date === proposal.acceptance.value.date && (
+                <small role="note" className={s.deliveryNotice}>
+                  This preview uses the last signature date. Confirm delivery
+                  before approving. If delivery was later, update the acceptance
+                  date.
+                </small>
+              )}
+            <DateEvidence
+              evidence={proposal?.acceptance?.evidence}
+              review={review}
             />
-          </label>
+          </div>
           <label>
             Deadline timezone
             <input
@@ -230,10 +264,13 @@ export function ReviewFields({
               }
             />
           </label>
-          {reviewDates(facts).map(({ key, title, notNeeded }) => {
+          {steps.map(({ key, title, notNeeded }) => {
             const item = dates.find((entry) => entry.key === key);
-            const displayed = displayDates.get(key) ?? item?.value;
-            const linked = item?.rule && item.rule.kind !== "fixed";
+            const rule = item?.rule;
+            const linked = rule && rule.kind !== "fixed";
+            const displayed = linked ? displayDates?.get(key) : item?.value;
+            const skipped = item?.notNeeded ?? notNeeded;
+            const source = proposal?.dates.find((entry) => entry.key === key);
             return (
               <div className={s.dateField} key={key}>
                 <label>
@@ -241,7 +278,7 @@ export function ReviewFields({
                   <input
                     type="date"
                     value={displayed?.date ?? ""}
-                    disabled={item?.notNeeded ?? notNeeded}
+                    disabled={skipped}
                     onChange={(event) => {
                       const value = event.target.value;
                       onDate({
@@ -254,13 +291,32 @@ export function ReviewFields({
                     }}
                   />
                 </label>
+                {linked && !skipped && displayDates && (
+                  <LinkedDeadline
+                    rule={rule}
+                    titles={titles}
+                    due={displayed}
+                    timeZone={facts.deadlineTimeZone}
+                    windowStart={
+                      key === "final_walkthrough" &&
+                      rule.kind === "relative" &&
+                      rule.offset.anchor.kind === "step" &&
+                      rule.offset.anchor.key === "closing" &&
+                      rule.offset.amount < 0 &&
+                      /\bwithin\b/i.test(source?.evidence.quote ?? "")
+                    }
+                  />
+                )}
+                {!skipped && (
+                  <DateEvidence evidence={source?.evidence} review={review} />
+                )}
                 <label>
                   Display text (optional)
                   <input
                     aria-label={`${title} display text`}
                     value={item?.dateWording ?? ""}
                     maxLength={300}
-                    disabled={item?.notNeeded ?? notNeeded}
+                    disabled={skipped}
                     placeholder="e.g. Received, on or before 8/30/26"
                     onChange={(event) =>
                       onDate({
@@ -273,7 +329,7 @@ export function ReviewFields({
                     }
                   />
                 </label>
-                {!(item?.notNeeded ?? notNeeded) && (
+                {!skipped && (
                   <small>
                     Shown to agent and client:{" "}
                     {checklistDateLabel(
@@ -289,11 +345,10 @@ export function ReviewFields({
                   </small>
                 )}
                 <div className={s.dateControls}>
-                  {linked && <small>Linked date</small>}
                   <label>
                     <input
                       type="checkbox"
-                      checked={item?.notNeeded ?? notNeeded}
+                      checked={skipped}
                       onChange={(event) =>
                         onDate({
                           ...item,

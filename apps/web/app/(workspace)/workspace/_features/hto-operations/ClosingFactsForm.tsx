@@ -34,8 +34,10 @@ export function ClosingFactsForm({
   agents,
   done,
   cancel,
+  weatherly = false,
 }: {
-  row: HtoClosingRow | null;
+  row: (HtoClosingRow & { finalPrice?: number | null }) | null;
+  weatherly?: boolean;
   agents: HtoOperationsView["agents"];
   done: () => void;
   cancel: () => void;
@@ -49,7 +51,7 @@ export function ClosingFactsForm({
   const nextClientKey = useRef(clients.length);
   const [side, setSide] = useState<HtoSide>(row?.side ?? "seller");
   const [status, setStatus] = useState<HtoStatus>(
-    row?.status ?? "active_listing",
+    row?.status ?? (weatherly ? "under_contract" : "active_listing"),
   );
   const [closing, setClosing] = useState(row?.actualCloseDate ?? "");
   const [contractClosing, setContractClosing] = useState(
@@ -57,6 +59,7 @@ export function ClosingFactsForm({
   );
   const [listed, setListed] = useState(row?.listedDate ?? "");
   const [price, setPrice] = useState(priceField(row?.purchasePriceCents));
+  const [finalPrice, setFinalPrice] = useState(priceField(row?.finalPrice ?? row?.purchasePriceCents));
   const [listPrice, setListPrice] = useState(priceField(row?.listPriceCents));
   const [addressEdited, setAddressEdited] = useState(false);
   const [clientsEdited, setClientsEdited] = useState(false);
@@ -139,20 +142,24 @@ export function ClosingFactsForm({
         if (row.side !== side) facts.side = side;
         if ((row.listPriceCents ?? null) !== listPriceCents)
           facts.listPriceCents = listPriceCents;
-        if (!listing && row.purchasePriceCents !== purchasePriceCents)
+        if (!listing && !(weatherly && status === "closed") && row.purchasePriceCents !== purchasePriceCents)
           facts.purchasePriceCents = purchasePriceCents;
         if (addressEdited) {
           facts.address = parts;
           facts.propertyAddress = formatHtoAddress(parts);
         }
         if (clientsEdited) facts.clients = people;
-        if (Object.keys(facts).length)
+        const closingFacts = weatherly && status === "closed"
+          ? { ...facts, finalSalePriceCents: readPrice(finalPrice) }
+          : facts;
+        if (Object.keys(closingFacts).length)
           await mutate(
-            `${apiPath}/rows/${row.id}/facts`,
-            { ...facts, expectedRevision: row.matterRevision },
+            weatherly ? `/api/v1/portfolio/weatherly-operations/files/${row.matterId}` : `${apiPath}/rows/${row.id}/facts`,
+            { ...closingFacts, expectedRevision: row.matterRevision },
             "PATCH",
           );
       } else {
+        const path = weatherly ? "/api/v1/portfolio/weatherly-operations" : apiPath;
         const input = {
           address: parts,
           clients: people,
@@ -164,14 +171,15 @@ export function ClosingFactsForm({
           listedDate: listed || null,
           purchasePriceCents,
           listPriceCents,
+          ...(weatherly && status === "closed" && { finalSalePriceCents: readPrice(finalPrice) ?? purchasePriceCents }),
         };
         if (row)
           await mutate(
-            `${apiPath}/rows/${row.id}`,
+            `${path}/rows/${row.id}`,
             { ...input, expectedRevision: row.revision },
             "PATCH",
           );
-        else await mutate(`${apiPath}/rows`, input);
+        else await mutate(`${path}/rows`, input);
       }
       done();
     } catch (reason) {
@@ -227,9 +235,9 @@ export function ClosingFactsForm({
               value={status}
               onChange={(event) => setStatus(event.target.value as HtoStatus)}
             >
-              {Object.entries(statusLabels).map(([value, label]) => (
+              {Object.entries(statusLabels).filter(([value]) => !weatherly || value !== "active_listing").map(([value, label]) => (
                 <option key={value} value={value}>
-                  {label}
+                  {weatherly && value === "fell_through" ? "Terminated" : label}
                 </option>
               ))}
             </select>
@@ -268,11 +276,12 @@ export function ClosingFactsForm({
         <label>
           {listing
             ? "List price (USD)"
-            : status === "closed"
+            : status === "closed" && !weatherly
               ? "Sale price (USD)"
               : "Contract price (USD)"}
           <input
             inputMode="decimal"
+            readOnly={weatherly && linked && status === "closed"}
             value={listing ? listPrice : price}
             onChange={(event) =>
               listing
@@ -281,6 +290,13 @@ export function ClosingFactsForm({
             }
           />
         </label>
+        {weatherly && status === "closed" && (
+          <label>
+            Final sale price (USD)
+            <input inputMode="decimal" value={finalPrice}
+              onChange={(event) => setFinalPrice(event.target.value)} />
+          </label>
+        )}
       </div>
       <fieldset className={s.fieldset}>
         <legend>Property</legend>

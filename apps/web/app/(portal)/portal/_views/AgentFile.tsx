@@ -16,6 +16,7 @@ import {
   displayLabel,
   fileAddress,
   fileStatus,
+  agentDisplayStage,
   shortDate,
   type PortalFile,
 } from "./portal-model";
@@ -90,7 +91,7 @@ export function AgentFile({ id }: { id: string }) {
         <h1 className={s.fileTitle}>{fileAddress(file)}</h1>
         <p>
           <span className={`${s.badge} ${s.received}`}>
-            {fileStatus(file.stage)}
+            {fileStatus(agentDisplayStage(file))}
           </span>
         </p>
         <p>
@@ -137,7 +138,7 @@ export function AgentFile({ id }: { id: string }) {
           </div>
           <div className={s.fileClosing}>
             <span className={s.eyebrow}>
-              {active ? "Closing" : fileStatus(file.stage)}
+              {active ? "Closing" : fileStatus(agentDisplayStage(file))}
             </span>
             {closing && file.stage !== "terminated" && (
               <strong>{closing}</strong>

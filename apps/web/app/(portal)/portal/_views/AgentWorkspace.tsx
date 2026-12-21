@@ -8,6 +8,7 @@ import {
   fileAddress,
   fileGroup,
   fileStatus,
+  agentDisplayStage,
   nextDatedSteps,
   nextStepDate,
   shortDate,
@@ -18,10 +19,10 @@ import s from "../_components/portal.module.css";
 const groups = [
   { id: "active", label: "Active" },
   { id: "closed", label: "Closed" },
-  { id: "terminated", label: "Terminated" },
 ] as const;
 
 export function FileCard({ file }: { file: PortalFile }) {
+  const displayStage = agentDisplayStage(file);
   const received = file.stage === "pending_review";
   const next =
     fileGroup(file.stage) === "active" ? nextDatedSteps(file.tasks) : [];
@@ -34,9 +35,9 @@ export function FileCard({ file }: { file: PortalFile }) {
     >
       <div className={s.fileCardStatus}>
         <span
-          className={`${s.badge} ${received ? s.received : file.stage === "closed" ? s.closed : file.stage === "under_contract" || file.stage === "closing" ? s.underContract : ""}`}
+          className={`${s.badge} ${received ? s.received : displayStage === "closed" ? s.closed : file.stage === "under_contract" || file.stage === "closing" ? s.underContract : ""}`}
         >
-          {fileStatus(file.stage).replace(" · File created", "")}
+          {fileStatus(displayStage).replace(" · File created", "")}
         </span>
         {(file.side === "buyer" || file.side === "seller") && (
           <small className={s.muted}>

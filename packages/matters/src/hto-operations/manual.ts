@@ -4,17 +4,49 @@ import {
   HttpError,
   type Principal,
 } from "@weatherly/platform";
-import type { z } from "zod";
+import { z } from "zod";
 import { audit } from "../access";
 import { exactAddressKey, formatHtoAddress } from "./address";
-import { manualClosingEdit, manualClosingInput } from "./contracts";
+import { manualClosingEdit, manualClosingInput, htoPrice } from "./contracts";
 import {
   decimalCents,
   lockHtoOperations,
   requireHtoTeamMember,
 } from "./storage";
 
-function manualData(input: z.infer<typeof manualClosingInput>) {
+const weatherlyManual = manualClosingInput.extend({
+  status: z.enum(["under_contract", "closed", "fell_through"]),
+  finalSalePriceCents: htoPrice.nullable().optional(),
+});
+const weatherlyManualEdit = weatherlyManual.extend({
+  expectedRevision: manualClosingEdit.shape.expectedRevision,
+});
+
+async function validateAgent(
+  tx: Parameters<typeof requireHtoTeamMember>[0],
+  id: string | null,
+  weatherly: boolean,
+) {
+  if (!weatherly) return requireHtoTeamMember(tx, id);
+  if (
+    id &&
+    !(await tx.rosterAgent.findFirst({
+      where: { id, business: "weatherly", archivedAt: null },
+      select: { id: true },
+    }))
+  )
+    throw new HttpError(
+      422,
+      "WEATHERLY_AGENT_REQUIRED",
+      "Select an active Weatherly agent.",
+    );
+}
+
+function manualData(
+  input: z.infer<typeof manualClosingInput> & {
+    finalSalePriceCents?: number | null;
+  },
+) {
   const propertyAddress = formatHtoAddress(input.address);
   const listing = input.status === "active_listing";
   // Older open tabs used closeDate for expected dates. Only the new, split
@@ -43,16 +75,21 @@ function manualData(input: z.infer<typeof manualClosingInput>) {
       ? { listPriceCents: input.listPriceCents }
       : {}),
     manualPriceCents: listing ? null : input.purchasePriceCents,
+    manualFinalSalePriceCents: input.finalSalePriceCents,
     matchKey: exactAddressKey(propertyAddress),
   };
 }
 
-export async function addManualClosing(actor: Principal, raw: unknown) {
+export async function addManualClosing(
+  actor: Principal,
+  raw: unknown,
+  weatherly = false,
+) {
   assertCoordinator(actor);
-  const input = manualClosingInput.parse(raw);
+  const input = (weatherly ? weatherlyManual : manualClosingInput).parse(raw);
   return prisma.$transaction(async (tx) => {
     await lockHtoOperations(tx);
-    await requireHtoTeamMember(tx, input.agentRosterId);
+    await validateAgent(tx, input.agentRosterId, weatherly);
     const row = await tx.htoClosing.create({
       data: manualData(input),
       select: { id: true, revision: true },
@@ -66,9 +103,12 @@ export async function updateManualClosing(
   actor: Principal,
   id: string,
   raw: unknown,
+  weatherly = false,
 ) {
   assertCoordinator(actor);
-  const input = manualClosingEdit.parse(raw);
+  const input = (weatherly ? weatherlyManualEdit : manualClosingEdit).parse(
+    raw,
+  );
   return prisma.$transaction(async (tx) => {
     await lockHtoOperations(tx);
     const current = await tx.htoClosing.findUnique({ where: { id } });
@@ -81,7 +121,7 @@ export async function updateManualClosing(
         "This closing row changed. Refresh and edit it again.",
       );
     if (current.manualAgentRosterId !== input.agentRosterId)
-      await requireHtoTeamMember(tx, input.agentRosterId);
+      await validateAgent(tx, input.agentRosterId, weatherly);
     const data = manualData(input);
     const row = await tx.htoClosing.update({
       where: { id },

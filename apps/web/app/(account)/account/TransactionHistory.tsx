@@ -33,16 +33,15 @@ type TransactionSummary = {
 };
 const stages = [
   ["all", "All stages"],
-  ["listing", "Listing"],
   ["under_contract", "Under contract"],
   ["closing", "Closing"],
   ["closed", "Closed"],
-  ["terminated", "Terminated / cancelled"],
+  ["terminated", "Terminated"],
   ["archived", "Archived"],
 ];
 function stageLabel(value: string, coordinator: boolean) {
   if (!coordinator && value === "closing") return "Under contract";
-  return value === "terminated" ? "Terminated / cancelled" : label(value);
+  return value === "terminated" ? "Terminated" : label(value);
 }
 export function TransactionHistory({
   coordinator,

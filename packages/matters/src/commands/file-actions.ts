@@ -10,12 +10,21 @@ import { fileReviewPending } from "../file-review";
 import { civilDateSchema } from "@weatherly/platform/handoff-contracts";
 import { json, revision } from "../validation/common";
 
+const salePrice = z
+  .number()
+  .int()
+  .nonnegative()
+  .max(Number.MAX_SAFE_INTEGER)
+  .nullable()
+  .optional();
+
 const actionSchema = z.discriminatedUnion("action", [
   z
     .object({
       action: z.literal("close_out"),
       expectedRevision: revision,
       actualClosingDate: civilDateSchema,
+      finalSalePriceCents: salePrice,
     })
     .strict(),
   z
@@ -128,6 +137,7 @@ export async function previewCloseOut(actor: Principal, matterId: string) {
     return {
       expectedRevision: matter.revision,
       contractClosingDate,
+      contractPriceCents: matter.purchasePriceCents?.toNumber() ?? null,
       uncheckedItems: await uncheckedItems(tx, matter),
     };
   });
@@ -175,9 +185,13 @@ export async function changeFileLifecycle(
         stage,
         details,
         ...(input.action === "close_out"
-          ? { actualClosingDate: input.actualClosingDate }
+          ? {
+              actualClosingDate: input.actualClosingDate,
+              finalSalePriceCents:
+                input.finalSalePriceCents ?? matter.purchasePriceCents,
+            }
           : input.action === "reopen"
-            ? { actualClosingDate: null }
+            ? { actualClosingDate: null, finalSalePriceCents: null }
             : {}),
         revision: { increment: 1 },
       },
@@ -302,7 +316,11 @@ export async function editActualClosingDate(
 ) {
   assertCoordinator(actor);
   const input = z
-    .object({ expectedRevision: revision, actualClosingDate: civilDateSchema })
+    .object({
+      expectedRevision: revision,
+      actualClosingDate: civilDateSchema,
+      finalSalePriceCents: salePrice,
+    })
     .strict()
     .parse(raw);
   return prisma.$transaction(async (tx) => {
@@ -318,6 +336,7 @@ export async function editActualClosingDate(
       where: { id: matterId },
       data: {
         actualClosingDate: input.actualClosingDate,
+        finalSalePriceCents: input.finalSalePriceCents,
         revision: { increment: 1 },
       },
       select: { id: true, revision: true },
@@ -329,7 +348,14 @@ export async function editActualClosingDate(
       "Matter",
       matterId,
       matterId,
-      { before: matter.actualClosingDate, after: input.actualClosingDate },
+      {
+        before: matter.actualClosingDate,
+        after: input.actualClosingDate,
+        ...(input.finalSalePriceCents !== undefined && {
+          beforeSalePriceCents: matter.finalSalePriceCents?.toNumber() ?? null,
+          finalSalePriceCents: input.finalSalePriceCents,
+        }),
+      },
     );
     return result;
   });

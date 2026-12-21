@@ -13,6 +13,7 @@ import styles from "./file-workspace.module.css";
 type CloseOutPreview = {
   expectedRevision: number;
   contractClosingDate: string | null;
+  contractPriceCents: number | null;
   uncheckedItems: { id: string; title: string }[];
 };
 
@@ -196,13 +197,17 @@ export function FileActions({
       </div>
       {confirmation?.action === "close-out" ? (
         <CloseOutForm
+          propertyAddress={file.propertyAddress}
           initialDate={confirmation.contractClosingDate ?? ""}
+          initialPrice={confirmation.contractPriceCents}
           cancel={dismiss}
-          save={async (actualClosingDate) => {
+          save={async (actualClosingDate, finalSalePriceCents) => {
+            if (stale) throw new Error("The file changed. Reopen this form before saving.");
             await act("lifecycle:close-out", async () => {
               await mutate(`${base}/close-out`, {
                 expectedRevision: confirmation.expectedRevision,
                 actualClosingDate,
+                finalSalePriceCents,
               });
               dismiss();
             });

@@ -42,6 +42,7 @@ const updateFileFactsInput = transactionFactsSchema
   .extend({
     address: addressInput.nullable(),
     clients: fileClientsInput,
+    finalSalePriceCents: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).nullable(),
   })
   .partial()
   .extend({
@@ -75,6 +76,7 @@ export async function updateFileFacts(
   actor: Principal,
   matterId: string,
   input: UpdateFileFactsInput,
+  options: { editWeatherlyHistory?: boolean } = {},
 ): Promise<{ matterId: string; revision: number }> {
   assertCoordinator(actor);
   const { expectedRevision, address, clients, ...facts } =
@@ -88,7 +90,7 @@ export async function updateFileFacts(
     );
   const editable =
     activeStages.has(matter.stage) ||
-    (matter.business === "hto" && terminalStages.has(matter.stage));
+    ((matter.business === "hto" || options.editWeatherlyHistory) && terminalStages.has(matter.stage));
   if (fileReviewPending(matter) || !editable)
     throw new HttpError(
       409,
@@ -96,6 +98,8 @@ export async function updateFileFacts(
       "Choose a published transaction to edit its facts.",
     );
 
+  if (facts.finalSalePriceCents !== undefined && (!options.editWeatherlyHistory || matter.stage !== "closed"))
+    throw new HttpError(422, "INVALID_PRICE", "Final sale price can only be edited on a closed file.");
   const structuredPropertyAddress = address
     ? formatAddress(address)
     : undefined;
@@ -127,6 +131,7 @@ export async function updateFileFacts(
     ...(facts.purchasePriceCents !== undefined
       ? { purchasePriceCents: facts.purchasePriceCents }
       : {}),
+    ...(facts.finalSalePriceCents !== undefined ? { finalSalePriceCents: facts.finalSalePriceCents } : {}),
     revision: { increment: 1 },
   };
 
@@ -259,6 +264,10 @@ export async function updateFileFacts(
       ...(address !== undefined ? ["address"] : []),
       ...(clients !== undefined ? ["clients"] : []),
     ],
+    ...(facts.finalSalePriceCents !== undefined && {
+      previousFinalSalePriceCents: matter.finalSalePriceCents?.toNumber() ?? null,
+      finalSalePriceCents: facts.finalSalePriceCents,
+    }),
     ...(purchasePriceCents !== undefined &&
     purchasePriceCents !== previousPurchasePriceCents
       ? { previousPurchasePriceCents, purchasePriceCents }

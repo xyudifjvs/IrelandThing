@@ -1,3 +1,4 @@
+import * as closingModel from "../../apps/web/app/(workspace)/workspace/_features/hto-operations/model";
 import { canonicalPortalTimeline } from "../../packages/matters/src/projections/canonical-timeline";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -69,6 +70,7 @@ function loadView(path: string): Record<string, unknown> {
   const exports: Record<string, unknown> = {};
   new Function("require", "exports", compiled.outputText)((name: string) => {
     if (name === "react") return React;
+    if (name.endsWith("/hto-operations/model") || (name === "./model" && path.includes("/hto-operations/"))) return closingModel;
     if (name === "react/jsx-runtime") return jsxRuntime;
     if (name === "next/link") return { __esModule: true, default: Link };
     if (name === "next/image") return { __esModule: true, default: Image };
@@ -77,7 +79,7 @@ function loadView(path: string): Record<string, unknown> {
     if (name === "@weatherly/ui") return weatherlyUi;
     if (name === "@weatherly/platform/handoff-contracts") return handoffContracts;
     if (name.endsWith("/_components/data")) return dataAdapter;
-    if (name.endsWith("/_components/useLiveData"))
+    if (name === "./useLiveData" || name.endsWith("/_components/useLiveData"))
       return { useLiveData: dataAdapter.useData };
     if (name === "./useFeeObligations")
       return {
@@ -917,7 +919,7 @@ describe("independent account view states", () => {
     ui.obligations = [];
     ui.fallback = { data, loading, error, refresh: async () => {} };
   }
-  it("removes Closing for both agent businesses, retains Listing only for HTO, and preserves coordinator choices", () => {
+  it("removes Listing from all status filters and keeps the coordinator Closing filter", () => {
     state({
       items: [
         {
@@ -940,9 +942,7 @@ describe("independent account view states", () => {
         createElement(TransactionHistory, { coordinator: false, business }),
       );
       expect(output).not.toContain('<option value="closing">');
-      expect(output.includes('<option value="listing">')).toBe(
-        business === "hto",
-      );
+      expect(output).not.toContain('<option value="listing">');
       expect(output).toContain(">Under contract</span>");
       expect(output).not.toContain(">Closing</span>");
       expect(output).toContain(
@@ -952,7 +952,7 @@ describe("independent account view states", () => {
     const coordinator = renderToStaticMarkup(
       createElement(TransactionHistory, { coordinator: true }),
     );
-    expect(coordinator).toContain('<option value="listing">');
+    expect(coordinator).not.toContain('<option value="listing">');
     expect(coordinator).toContain('<option value="closing">');
     expect(coordinator).toContain(">Closing</span>");
   });

@@ -158,6 +158,7 @@ model Matter {
   acceptanceDate       String?
   acceptanceAt         DateTime?             @db.Timestamptz(3)
   deadlineTimeZone     String?
+  finalSalePriceCents   Decimal?            @db.Decimal(16, 0)
   purchasePriceCents   Decimal?              @db.Decimal(16, 0)
   agentRosterId        String?
   rosterAgent          RosterAgent?          @relation(fields: [agentRosterId], references: [id], onDelete: SetNull)
@@ -997,6 +998,7 @@ model HtoClosing {
   manualCloseDate       String?
   manualContractClosingDate String?
   manualListedDate      String?
+  manualFinalSalePriceCents Decimal?    @db.Decimal(16, 0)
   manualPriceCents      Decimal?     @db.Decimal(16, 0)
   listPriceCents        Decimal?     @db.Decimal(16, 0)
   matchKey              String?

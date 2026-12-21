@@ -47,6 +47,7 @@ export type FileService = {
 export type PortalFile = Omit<Matter, "tasks" | "documents"> & {
   coordinatorEmail?: string;
   businessEmail?: string;
+  displayStage?: string;
   hasCompliance?: boolean;
   business?: string;
   closedOn?: string | null;
@@ -82,6 +83,10 @@ export function fileAddress(file: PortalFile) {
   );
 }
 
+export function agentDisplayStage(file: Pick<PortalFile, "stage" | "displayStage">) {
+  return file.displayStage ?? (file.stage === "archived" ? "closed" : file.stage);
+}
+
 export function fileStatus(stage?: string) {
   switch (stage) {
     case "pending_review":
@@ -90,7 +95,7 @@ export function fileStatus(stage?: string) {
     case "closing":
       return "Under contract · File created";
     case "listing":
-      return "Listing · File created";
+      return "File created";
     case "closed":
       return "Closed";
     case "terminated":

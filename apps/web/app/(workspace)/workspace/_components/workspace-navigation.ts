@@ -16,7 +16,7 @@ export const workspaceNavigation: readonly WorkspaceNavigationGroup[] = [
       { href: "/workspace/contacts", label: "Contacts" },
       { href: "/workspace/payments", label: "Payments" },
       { href: "/workspace/roster", label: "Agent roster" },
-      { href: "/workspace/hto-operations", label: "HTO Operations" },
+      { href: "/workspace/weatherly-operations", label: "Weatherly Operations" },
     ],
   },
 ];

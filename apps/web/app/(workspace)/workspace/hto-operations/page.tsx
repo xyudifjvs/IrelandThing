@@ -1,5 +1,5 @@
-import { HtoOperations } from "../_features/hto-operations/HtoOperations";
+import { redirect } from "next/navigation";
 
-export default function HtoOperationsPage() {
-  return <HtoOperations />;
+export default function OperationsRedirect() {
+  redirect("/workspace/weatherly-operations");
 }

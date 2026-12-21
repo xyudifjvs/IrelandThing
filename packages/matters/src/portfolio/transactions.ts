@@ -1,9 +1,12 @@
 import { assertCoordinator, type Principal } from "@weatherly/platform";
 import { prisma, type Prisma } from "@weatherly/db";
 import { z } from "zod";
+import { closingRecord, nextTransactionDeadline } from "./closing-record";
+import { transactionClients } from "./transaction-views";
 import { fileReviewPending } from "../file-review";
 import {
   activePortfolioStages,
+  civilDay,
   milestoneInclude,
   object,
   portfolioMilestones,
@@ -17,6 +20,7 @@ const transactionQuery = pagination
   .extend({
     status: z.enum(["active", "closed", "terminated", "all"]).default("active"),
     business: z.enum(["all", "hto", "weatherly"]).default("all"),
+    daily: z.enum(["1"]).optional(),
     q: z.string().trim().max(200).default(""),
   })
   .strict();
@@ -59,7 +63,8 @@ export async function listPortfolioTransactions(
   dependencies: PortfolioDependencies,
 ) {
   assertCoordinator(actor);
-  const { status, business, q, page, limit } = transactionQuery.parse(raw);
+  const { status, business, daily, q, page, limit } =
+    transactionQuery.parse(raw);
   const terms = q.toLocaleLowerCase("en-US").split(/\s+/).filter(Boolean);
   const [result, work] = await Promise.all([
     prisma.$transaction(
@@ -70,7 +75,9 @@ export async function listPortfolioTransactions(
         });
         const candidates = await tx.matter.findMany({
           where: {
-            ...matterWhere(status),
+            ...(daily
+              ? { stage: { in: ["under_contract", "closing"] } }
+              : matterWhere(status)),
             id: { notIn: pending.map((row) => row.matterId) },
             ...(business === "weatherly"
               ? { OR: [{ business: "weatherly" }, { business: null }] }
@@ -122,31 +129,49 @@ export async function listPortfolioTransactions(
             .toLocaleLowerCase("en-US");
           return terms.every((term) => haystack.includes(term));
         });
-        const selected = filtered.slice((page - 1) * limit, page * limit);
+        const selected = daily
+          ? filtered
+          : filtered.slice((page - 1) * limit, page * limit);
         const rows = await tx.matter.findMany({
           where: { id: { in: selected.map((row) => row.id) } },
           include: milestoneInclude,
         });
         const byId = new Map(rows.map((row) => [row.id, row]));
+        const items = selected.map((row) => {
+          const file = byId.get(row.id)!;
+          const { events, closing } = portfolioMilestones(file);
+          const close = daily ? closingRecord(file) : null;
+          return {
+            id: row.id,
+            propertyAddress: row.propertyAddress,
+            side: row.side,
+            stage: row.stage,
+            business: row.business ?? "weatherly",
+            agentName: row.rosterAgent?.name ?? row.agent?.name ?? null,
+            nextDeadline: daily
+              ? nextTransactionDeadline(file)
+              : activePortfolioStages.includes(row.stage)
+                ? (events.find((event) => event.kind !== "appointment") ?? null)
+                : null,
+            closing: close ? close.contractCloseDate : closing,
+            ...(daily && {
+              scheduled: close?.scheduled ?? false,
+              clients: transactionClients(row),
+            }),
+          };
+        });
+        if (daily)
+          items.sort((a, b) =>
+            (a.nextDeadline?.day ?? "9999-12-31").localeCompare(
+              b.nextDeadline?.day ?? "9999-12-31",
+            ),
+          );
         return {
           total: filtered.length,
           page,
           limit,
-          items: selected.map((row) => {
-            const { events, closing } = portfolioMilestones(byId.get(row.id)!);
-            return {
-              id: row.id,
-              propertyAddress: row.propertyAddress,
-              side: row.side,
-              stage: row.stage,
-              business: row.business ?? "weatherly",
-              agentName: row.rosterAgent?.name ?? row.agent?.name ?? null,
-              nextDeadline: activePortfolioStages.includes(row.stage)
-                ? (events.find((event) => event.kind !== "appointment") ?? null)
-                : null,
-              closing,
-            };
-          }),
+          ...(daily && { today: civilDay(new Date()) }),
+          items: daily ? items.slice((page - 1) * limit, page * limit) : items,
         };
       },
       { isolationLevel: "RepeatableRead" },

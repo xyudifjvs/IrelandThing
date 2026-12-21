@@ -10,6 +10,7 @@ import { FeeObligations } from "./FeeObligations";
 import { useFeeObligations } from "./useFeeObligations";
 import { AccountProfile } from "./AccountProfile";
 import { AccountSecurity } from "./AccountSecurity";
+import { TransactionOverview } from "../../_components/TransactionOverview";
 import { PaymentHistory, TransactionHistory } from "./AccountHistory";
 import s from "./account.module.css";
 
@@ -113,7 +114,8 @@ function Account({ user }: { user: AccountUser }) {
           obligationsHistoryKey={obligations.historyKey}
         />
       )}
-      {(agent || coordinator) && (
+      {agent && <TransactionOverview />}
+      {coordinator && (
         <TransactionHistory
           coordinator={coordinator}
           business={user.business}

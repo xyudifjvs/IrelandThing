@@ -1,3 +1,4 @@
+import { archivedOutcome } from "../portfolio/closing-record";
 import { weatherlyEmail } from "@weatherly/platform/handoff-contracts";
 import { type Principal, HttpError } from "@weatherly/platform";
 import { z } from "zod";
@@ -211,6 +212,7 @@ export async function listMatters(
     : actor.role === "agent"
       ? projected.map((matter) => ({
           ...portalMatterSummary(matter),
+          displayStage: archivedOutcome(matter),
           business: matter.business,
           packageCode: matter.packageCode,
           clientNames: fileReviewPending(matter)
@@ -338,6 +340,7 @@ export async function getMatter(actor: Principal, id: string) {
     return actor.role === "agent"
       ? {
           ...summary,
+          displayStage: archivedOutcome(matter),
           coordinatorEmail,
           businessEmail,
           hasCompliance,
@@ -414,6 +417,7 @@ export async function getMatter(actor: Principal, id: string) {
   return actor.role === "agent"
     ? {
         ...portalMatterSummary(matter),
+        displayStage: archivedOutcome(matter),
         coordinatorEmail,
         businessEmail,
         hasCompliance,

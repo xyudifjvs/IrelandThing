@@ -11,6 +11,7 @@ import {
 } from "../(workspace)/workspace/_features/hto-operations/model";
 import { ClosingFactsForm } from "../(workspace)/workspace/_features/hto-operations/ClosingFactsForm";
 import { CloseOutForm } from "../(workspace)/workspace/_features/transaction-workspace/CloseOutForm";
+import portalStyles from "../(portal)/portal/_components/portal.module.css";
 import s from "./transaction-overview.module.css";
 
 const path = "/api/v1/portfolio/weatherly-operations";
@@ -472,7 +473,7 @@ export function TransactionOverview({
           </button>
         </div>
         <div
-          className={s.statusTabs}
+          className={`${portalStyles.segmented} ${s.statusTabs}`}
           role="group"
           aria-label="Transaction status"
         >

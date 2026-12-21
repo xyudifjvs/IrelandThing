@@ -35,7 +35,7 @@ export async function listPayments(
   if (actor.role === "client") return [];
   const matters = await prisma.matter.findMany({
     where: { ...matterScope(actor), ...(matterId ? { id: matterId } : {}) },
-    select: { id: true },
+    select: { id: true, business: true },
   });
   const orders = await prisma.paymentOrder.findMany({
     where:

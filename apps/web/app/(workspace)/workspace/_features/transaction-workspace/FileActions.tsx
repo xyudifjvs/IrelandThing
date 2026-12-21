@@ -225,9 +225,7 @@ export function FileActions({
               <>
                 <p>
                   The file will move to Terminated.{" "}
-                  {file.business === "hto"
-                    ? "Its linked HTO Operations row will show Fell through."
-                    : "The service fee is waived for a termination before closing."}
+                  The service fee is waived for a termination before closing.
                 </p>
                 <label className={s.field}>
                   Reason (optional)

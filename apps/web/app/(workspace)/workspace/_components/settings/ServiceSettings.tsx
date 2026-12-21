@@ -5,7 +5,6 @@ import s from "../workspace.module.css";
 type Values = {
   offerClosingGifts: boolean;
   weatherlyBusinessEmail: string;
-  htoBusinessEmail: string;
   revision: number;
 };
 export default function ServiceSettings() {
@@ -46,8 +45,7 @@ export default function ServiceSettings() {
               {
                 revision: value.revision,
                 offerClosingGifts: value.offerClosingGifts,
-                weatherlyBusinessEmail: value.weatherlyBusinessEmail,
-                htoBusinessEmail: value.htoBusinessEmail,
+                weatherlyBusinessEmail: "ireland@weatherlytc.com",
               },
               "PATCH",
             );
@@ -94,27 +92,13 @@ export default function ServiceSettings() {
                   type="email"
                   required
                   maxLength={254}
-                  value={value.weatherlyBusinessEmail}
-                  onChange={(e) =>
-                    change({ weatherlyBusinessEmail: e.target.value })
-                  }
-                />
-              </label>
-              <label className={s.field}>
-                Home Team Ohio — Business email
-                <input
-                  className={s.input}
-                  type="email"
-                  required
-                  maxLength={254}
-                  value={value.htoBusinessEmail}
-                  onChange={(e) => change({ htoBusinessEmail: e.target.value })}
+                  value="ireland@weatherlytc.com"
+                  readOnly
                 />
               </label>
             </div>
             <p className={s.fieldHint}>
-              These addresses are displayed on the agent portal. They do not
-              connect Gmail or change email senders.
+              This address is displayed in the agent and client portals.
             </p>
             <button className={s.button} disabled={!edit}>
               {busy ? "Saving…" : "Save service settings"}

@@ -4,7 +4,6 @@ import {
   intakeWithoutGifts,
 } from "@weatherly/platform/service-settings";
 import { getAgentMembership } from "@weatherly/identity/membership";
-import { htoServiceCode } from "@weatherly/platform/handoff-contracts";
 import { z } from "zod";
 import { prisma, Prisma } from "@weatherly/db";
 import { HttpError, type Principal } from "@weatherly/platform";
@@ -166,16 +165,12 @@ export async function submitIntake(
       data.directContact = "copy_agent";
       if (data.referenceIntake)
         data.referenceIntake.fields.directContact = "copy_agent";
-      const packageCode =
-        business === "hto" ? htoServiceCode : data.packageCode;
+      const packageCode = data.packageCode;
       assertSubmissionReady(data, business, offerClosingGifts);
-      const catalog =
-        business === "weatherly"
-          ? await tx.catalogItem.findUnique({
-              where: { code: data.packageCode },
-            })
-          : null;
-      if (business === "weatherly" && !catalog?.approved)
+      const catalog = await tx.catalogItem.findUnique({
+        where: { code: packageCode },
+      });
+      if (!catalog?.approved)
         throw new HttpError(
           409,
           "CATALOG_UNAPPROVED",

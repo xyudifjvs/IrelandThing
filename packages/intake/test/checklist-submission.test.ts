@@ -568,6 +568,23 @@ describe("durable intake document batch submissions", () => {
     ).toBe("draft");
   });
 
+  it("delivers both Weatherly buyer upload slots to the coordinator", async () => {
+    const contract = await upload(agent, "buyer-contract.pdf", "contract");
+    const hoa = await upload(agent, "buyer-hoa.pdf", "hoa");
+    const reference = completedReference("buyer-compliance");
+    reference.uploads = { contractDocs: [contract.id], hoaFiles: [hoa.id] };
+    const input = { ...payload([contract.id], {}), referenceIntake: reference };
+    const saved = await draft(input);
+    const result = await submitIntake(agent, saved.id, {
+      expectedRevision: saved.revision,
+      idempotencyKey: `submit-${saved.id}`,
+    });
+    matterIds.push(result.matter.id);
+    expect(result.matter).toMatchObject({ business: "weatherly", side: "buyer" });
+    expect((await listDocuments(coordinator, result.matter.id)).map(({ id }) => id).sort())
+      .toEqual([contract.id, hoa.id].sort());
+  });
+
   it("preserves every reference field and upload group, including files absent from legacy documentIds", async () => {
     const groups = {
       contractDocs: [await upload(agent, "reference-contract.pdf", "contract")],
@@ -677,6 +694,8 @@ describe("durable intake document batch submissions", () => {
         .sort(),
     );
     const coordinator = { ...agent, role: "coordinator" as const };
+    expect((await listDocuments(coordinator, result.matter.id)).map(({ id }) => id).sort())
+      .toEqual(Object.values(groups).flat().map(({ id }) => id).sort());
     const records = await queryStoredRecords(coordinator, {
       kind: "intake_submissions",
       matterId: result.matter.id,

@@ -94,8 +94,7 @@ async function file(business: "weatherly" | "hto") {
       title: "Synthetic closing payment",
       propertyAddress: "98 Synthetic Road",
       side: "buyer",
-      // Even a forged legacy package cannot make an HTO file chargeable.
-      packageCode: "essentials",
+        packageCode: "essentials",
       business,
       stage: "under_contract",
       checklistVersion: 1,
@@ -395,50 +394,17 @@ describe("file-business and closing payment boundaries", () => {
     expect(fresh.id).not.toBe(legacy.id);
   });
 
-  it("rejects HTO service creation and old links before Stripe while retaining separate gifts", async () => {
-    const hto = await file("hto");
-    const { provider } = checkoutProvider();
-    await expect(
-      createCheckout(owner, coordinatorRequest(hto.id), provider),
-    ).rejects.toMatchObject({ code: "SERVICE_FEE_EXEMPT" });
-    expect(
-      await prisma.paymentOrder.count({ where: { matterId: hto.id } }),
-    ).toBe(0);
-
-    const historical = await oldOrder(hto.id);
-    const giftOrder = await oldOrder(hto.id, {
-      kind: "gift",
-      amountCents: 1900,
-    });
-    await expect(
-      createCheckout(owner, coordinatorRequest(hto.id), provider),
-    ).rejects.toMatchObject({ code: "SERVICE_FEE_EXEMPT" });
-    await expect(
-      resumeAccountPayment(agent, historical.id, provider),
-    ).rejects.toMatchObject({ code: "SERVICE_FEE_EXEMPT" });
-    expect(provider).not.toHaveBeenCalled();
-
-    expect((await listPayments(agent, hto.id)).map(({ id }) => id)).toEqual([
-      giftOrder.id,
-    ]);
-    expect(
-      (await listAccountPayments(agent)).items.map(({ id }) => id),
-    ).toContain(giftOrder.id);
-    expect(
-      (await listAccountPayments(agent)).items.map(({ id }) => id),
-    ).not.toContain(historical.id);
-    expect((await listPayments(owner, hto.id)).map(({ id }) => id)).toContain(
-      historical.id,
-    );
-
-    const giftCheckout = checkoutProvider(giftOrder);
-    await expect(
-      resumeAccountPayment(agent, giftOrder.id, giftCheckout.provider),
-    ).resolves.toMatchObject({
-      id: giftOrder.id,
+  it("preserves historical order amounts without applying a business exemption", async () => {
+    const legacy = await file("hto");
+    const historical = await oldOrder(legacy.id);
+    const checkout = checkoutProvider(historical);
+    await expect(resumeAccountPayment(agent, historical.id, checkout.provider)).resolves.toMatchObject({
+      id: historical.id,
       status: "pending",
-      url: "https://checkout.stripe.com/synthetic",
     });
+    expect(await listPayments(owner, legacy.id)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: historical.id, amountCents: historical.amountCents }),
+    ]));
   });
 
   it("requires explicit closing confirmation on a canonical Weatherly file assigned to an HTO agent", async () => {
@@ -607,7 +573,10 @@ describe("file-business and closing payment boundaries", () => {
 
   it("keeps verified late HTO settlements for reconciliation and ignores forged or out-of-order events", async () => {
     const hto = await file("hto");
-    const historical = await oldOrder(hto.id);
+    await prisma.matter.update({ where: { id: hto.id }, data: { packageCode: "hto_included" } });
+    const historical = await oldOrder(hto.id, {
+      details: { paymentEnvironment: "test", terminationVoid: { trigger: "hto_exempt", state: "requested" } },
+    });
     const notIssued = await oldOrder(hto.id, { stripeSessionId: null });
     const fabricated = checkoutEvent(
       "checkout.session.completed",
@@ -619,9 +588,7 @@ describe("file-business and closing payment boundaries", () => {
         { payment_status: "paid" },
       ),
     );
-    await expect(applyStripeEvent(fabricated)).rejects.toMatchObject({
-      code: "PAYMENT_MISMATCH",
-    });
+    await expect(applyStripeEvent(fabricated)).rejects.toMatchObject({ code: "PAYMENT_MISMATCH" });
 
     const paid = checkoutEvent(
       "checkout.session.completed",

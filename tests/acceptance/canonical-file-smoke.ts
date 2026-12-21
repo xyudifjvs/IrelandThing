@@ -82,7 +82,7 @@ export async function checkCanonicalFile({
   const input = {
     expectedRevision: review.revision,
     requestId: randomUUID(),
-    business: { business: "hto", packageCode: "hto_included" },
+    business: { business: "weatherly", packageCode: "complete" },
     facts: {
       title: "Synthetic canonical closing",
       propertyAddress,
@@ -111,6 +111,7 @@ export async function checkCanonicalFile({
     ],
   };
   const confirm = `${reviewPath}/${review.id}/confirm`;
+  await call(confirm, 422, { ...input, business: { business: "hto", packageCode: "hto_included" } });
   assert.equal((await call(confirm, 200, input)).matterId, matterId);
   assert.equal((await call(confirm, 200, input)).matterId, matterId);
   const active = await call(file, 200);
@@ -153,7 +154,7 @@ export async function checkCanonicalFile({
   assert.deepEqual(preview.people, bearer.people);
   assert.deepEqual(preview.notes, []);
   await call(`${reviewPath}/matter/${matterId}/intake`, 403, undefined, client);
-  assert.equal(
+  assert.ok(
     (
       await call(
         `/api/v1/billing/account/file-summary?matterId=${matterId}`,
@@ -162,7 +163,6 @@ export async function checkCanonicalFile({
         agent,
       )
     ).service,
-    null,
   );
 
   const draft = await call("/api/v1/communications/drafts", 201, {
@@ -194,48 +194,18 @@ export async function checkCanonicalFile({
     [],
   );
 
-  const hto = () => call("/api/v1/hto-operations?range=all_time", 200);
-  const row = (await hto()).rows.find(
-    (entry: { matterId: string }) => entry.matterId === matterId,
-  );
-  assert.ok(row, "Creation should link the HTO row exactly once");
-  const moved = await call(
-    `${file}/business`,
-    200,
-    {
-      expectedRevision: reopened.revision,
-      business: { business: "weatherly", packageCode: "essentials" },
-    },
-    owner,
-    "PATCH",
-  );
-  assert.ok(
-    !(await hto()).rows.some((entry: { id: string }) => entry.id === row.id),
-  );
-  const returned = await call(
-    `${file}/business`,
-    200,
-    {
-      expectedRevision: moved.revision,
-      business: { business: "hto", packageCode: "hto_included" },
-    },
-    owner,
-    "PATCH",
-  );
-  assert.ok(
-    (await hto()).rows.some((entry: { id: string }) => entry.id === row.id),
-  );
   await call(
     file,
     200,
-    { expectedRevision: returned.revision, confirmation: "DELETE" },
+    { expectedRevision: reopened.revision, confirmation: "DELETE" },
     owner,
     "DELETE",
   );
   await call(file, 404);
-  assert.ok(
-    !(await hto()).rows.some((entry: { id: string }) => entry.id === row.id),
-  );
+  const ops = await call("/api/v1/hto-operations?range=all_time", 200);
+  assert.ok(!ops.rows.some((entry: { matterId: string }) => entry.matterId === matterId));
+  await call("/api/v1/portfolio/team-transactions", 404, undefined, agent);
+  await call("/api/v1/portfolio/team-calendar", 404, undefined, agent);
   assert.equal(
     (
       await fetch(`${origin}/api/public/checklist`, {

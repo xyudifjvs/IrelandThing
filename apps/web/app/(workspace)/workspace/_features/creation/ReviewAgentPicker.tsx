@@ -12,7 +12,6 @@ type RosterChoice = {
   email: string | null;
   userId: string | null;
   revision: number | null;
-  business: "hto" | "weatherly";
   phase: string;
 };
 
@@ -68,8 +67,7 @@ export function ReviewAgentPicker({
         )}
         {visible.map((entry) => (
           <option key={entry.id} value={entry.id}>
-            {entry.name} ·{" "}
-            {entry.business === "hto" ? "Home Team Ohio" : "Weatherly"}
+            {entry.name}
           </option>
         ))}
       </select>

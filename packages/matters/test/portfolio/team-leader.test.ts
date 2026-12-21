@@ -341,7 +341,8 @@ it("rejects team write routes, admin reads/mutations and permission self-escalat
   );
   await request(app)
     .get("/api/v1/portfolio/team-transactions?range=all_time")
-    .expect(200);
+    .expect(404);
+  await request(app).get("/api/v1/portfolio/team-calendar").expect(404);
   for (const method of ["post", "patch", "delete"] as const)
     await request(app)
       [method]("/api/v1/portfolio/team-transactions")

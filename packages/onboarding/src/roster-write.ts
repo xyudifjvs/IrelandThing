@@ -17,22 +17,17 @@ const name = z.string().trim().min(1).max(150);
 const email = z.email().transform(normalizeRosterEmail);
 const phone = z.string().trim().max(60);
 const brokerage = z.string().trim().max(250);
-const business = z.enum(["hto", "weatherly"]);
+const business = z.literal("weatherly");
 const profile = z.object({
   name,
   phone: phone.optional(),
   brokerage: brokerage.optional(),
   team: z.string().trim().max(250).optional(),
   officeAddress: z.string().trim().max(1000).optional(),
-  teamLeaderView: z.boolean().optional(),
 });
 const createInput = profile
-  .extend({ email: email.optional(), business })
-  .strict()
-  .refine((value) => value.business === "hto" || !!value.email, {
-    path: ["email"],
-    message: "Enter the agent's email.",
-  });
+  .extend({ email, business: business.default("weatherly") })
+  .strict();
 const editInput = profile
   .partial()
   .extend({
@@ -269,7 +264,7 @@ export async function importRosterAgent(actor: Principal, raw: unknown) {
       where: { role: "agent", rosterAgentId: null, email: filter },
       data: { rosterAgentId: row.id },
     });
-    if (profile && !row.userId && row.business !== "hto")
+    if (profile && !row.userId)
       return tx.rosterAgent.update({
         where: { id: row.id },
         data: { userId: profile.id, revision: { increment: 1 } },
@@ -288,12 +283,6 @@ export async function markAgreementSent(
   return prisma.$transaction(async (tx) => {
     const row = await lockRosterAgent(tx, id);
     requireRevision(row.revision, expectedRevision);
-    if (row.business === "hto")
-      throw new HttpError(
-        409,
-        "HTO_AGREEMENT_NOT_REQUIRED",
-        "Home Team Ohio agents do not need a service agreement.",
-      );
     const saved = await tx.rosterAgent.update({
       where: { id },
       data: { agreementSentOn: sentOn, revision: { increment: 1 } },

@@ -133,7 +133,7 @@ it.each([
     expect(sanitizeSignatureHtml(safe)).toBe(safe);
   },
 );
-it("saves independent business signatures, keeps the field code, and selects from file business for templates and authored email", async () => {
+it("preserves archived signatures but always renders Weatherly for templates and authored email", async () => {
   const saved = await saveMergeSettings(actor, {
     name: "Shared coordinator name",
     signature: supplied,
@@ -162,7 +162,8 @@ it("saves independent business signatures, keeps the field code, and selects fro
     bodyFormat: "plain",
   });
   templateId = template.id;
-  for (const [index, signature] of [supplied, hto].entries()) {
+  for (const index of files.keys()) {
+    const signature = supplied;
     const fields = await mergeFields(actor, files[index]);
     const resolved = fields.find((f) => f.key === "tc_signature")!;
     expect(resolved.htmlValue).toBe(signature);

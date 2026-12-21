@@ -40,7 +40,7 @@ const service = createCommunicationsService({
   config: {
     enabled: true,
     outboundEnabled: true,
-    mailbox: actor.email,
+    mailbox: "ireland@weatherlytc.com",
     clientId: "synthetic",
     clientSecret: "synthetic",
     redirectUri: "http://127.0.0.1/callback",
@@ -99,7 +99,7 @@ beforeAll(async () => {
       ownerId: actor.id,
       provider: "gmail",
       status: "connected",
-      displayEmail: actor.email,
+      displayEmail: "ireland@weatherlytc.com",
       credentials: encryptSecret(JSON.stringify(tokens)),
     },
   });

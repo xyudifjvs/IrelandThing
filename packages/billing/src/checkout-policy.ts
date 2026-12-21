@@ -3,12 +3,11 @@ import type Stripe from "stripe";
 import { z } from "zod";
 import { HttpError } from "@weatherly/platform";
 import {
-  serviceFeeApplies,
-  type Business,
+  htoServiceCode,
 } from "@weatherly/platform/handoff-contracts";
 
 type CheckoutMatter = {
-  business: Business | null;
+  packageCode: string;
   stage: string;
   details: unknown;
 };
@@ -61,7 +60,8 @@ export function isPreClosingTermination(matter: {
 export function serviceCheckoutCancellation(
   matter: CheckoutMatter,
 ): CheckoutCancellation | null {
-  if (!serviceFeeApplies(matter)) return "hto_exempt";
+  // Existing non-billable service snapshots cannot be charged under a new catalog.
+  if (matter.packageCode === htoServiceCode) return "hto_exempt";
   if (matter.stage === "terminated" || isPreClosingTermination(matter))
     return "termination";
   return null;
@@ -70,11 +70,7 @@ export function serviceCheckoutCancellation(
 export function assertServiceCheckoutAllowed(matter: CheckoutMatter) {
   const cancellation = serviceCheckoutCancellation(matter);
   if (cancellation === "hto_exempt")
-    throw new HttpError(
-      409,
-      "SERVICE_FEE_EXEMPT",
-      "Home Team Ohio files have no service fee.",
-    );
+    throw new HttpError(409, "SERVICE_NOT_BILLABLE", "This file has a retired service with no billable fee.");
   if (cancellation === "termination")
     throw new HttpError(
       409,

@@ -133,7 +133,7 @@ export function registerInvitationRoutes(
         let approvedAgreementId: string | undefined;
         let approvalOverrideReason = data.approvalOverrideReason;
         let personalTest = !!data.personalTest;
-        if (data.role === "agent" && roster?.business !== "hto") {
+        if (data.role === "agent") {
           const agreement = await tx.agreement.findFirst({
             where: {
               ...(data.agreementId ? { id: data.agreementId } : {}),
@@ -492,8 +492,7 @@ async function applyInvitationApproval(
       "INVITATION_ROSTER_MISMATCH",
       "This invitation no longer belongs to the selected roster agent.",
     );
-  if (!roster || roster.business !== "hto")
-    await applyWeatherlyApproval(tx, invitation, userId);
+  await applyWeatherlyApproval(tx, invitation, userId);
   if (roster && !roster.userId) {
     await tx.rosterAgent.update({
       where: { id: roster.id },

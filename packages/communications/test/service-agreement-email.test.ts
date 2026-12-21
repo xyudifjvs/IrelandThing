@@ -203,7 +203,7 @@ it("preserves inquiry capture, gates blank links, queues once by explicit action
       (await agreementRequests(actor)).requests.find(
         (r) => r.inquiryId === ids[1],
       )?.state,
-    ).toBe("not_required");
+    ).toBe("waiting_link");
     // Provider retries reuse the identical message and stable idempotency key.
     await prisma.mergeFieldSettings.update({
       where: { ownerId: id },

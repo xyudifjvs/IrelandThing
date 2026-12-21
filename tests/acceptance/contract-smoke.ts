@@ -440,7 +440,7 @@ try {
   );
   checks.push("approved catalog and unconfigured money/mail fail-closed gates");
   await checkCanonicalFile({ request, owner, agent, client, intakePayload: payload, origin });
-  checks.push("canonical creation, role projections, business reassignment, email work cancellation and HTO cleanup");
+  checks.push("Weatherly-only canonical creation, role projections, email work cancellation and retired team routes");
   if (process.env.ACCEPTANCE_WEB_URL) {
     for (const route of [
       "/",

@@ -1,3 +1,4 @@
+import { weatherlyEmail } from "@weatherly/platform/handoff-contracts";
 import { createHash } from "node:crypto";
 import nodemailer from "nodemailer";
 import { z } from "zod";
@@ -31,7 +32,7 @@ export const generalSendTopic = "gmail.general-send";
 const recipients = z.array(z.email().transform((v) => v.toLowerCase())).max(80);
 const inputSchema = z
   .object({
-    sendFromBusiness: z.enum(["hto", "weatherly"]),
+    sendFromBusiness: z.literal("weatherly").default("weatherly"),
     to: recipients,
     cc: recipients.default([]),
     subject: z
@@ -45,7 +46,7 @@ const inputSchema = z
   .strict();
 export const generalSenders = {
   hto: "office@hometeamohio.com",
-  weatherly: "ireland@weatherlytc.com",
+  weatherly: weatherlyEmail,
 } as const;
 export async function previewGeneral(
   actor: Principal,
@@ -135,7 +136,7 @@ export async function createGeneral(actor: Principal, raw: unknown) {
     });
   });
 }
-async function approvedSender(
+export async function approvedSender(
   service: CommunicationsService,
   ownerId: string,
   business: string,
@@ -251,7 +252,9 @@ export async function queueGeneral(
       "The email fields or signature changed. Refresh the preview before sending.",
     );
   assertConfigured(service.config, true);
-  await approvedSender(service, actor.id, row.sendFromBusiness);
+  if (row.sendFromBusiness !== "weatherly")
+    throw new HttpError(409, "SENDER_RETIRED", "Create a new draft to use the Weatherly sender.");
+  await approvedSender(service, actor.id, "weatherly");
   if (
     !(await prisma.integrationConnection.findFirst({
       where: { provider: "gmail", ownerId: actor.id, status: "connected" },
@@ -302,6 +305,8 @@ export async function sendGeneralJob(
   if (!row || row.status === "sent" || !row.approvedAt)
     return { ignored: true };
   const reconciling = ["sending", "delivery_unknown"].includes(row.status);
+  if (!reconciling && row.sendFromBusiness !== "weatherly")
+    return { ignored: true, reason: "Retired sender" };
   assertConfigured(service.config, !reconciling);
   const from = reconciling
       ? generalSenders[row.sendFromBusiness as keyof typeof generalSenders]

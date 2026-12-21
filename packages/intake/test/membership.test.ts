@@ -20,7 +20,7 @@ async function actor(role: Principal["role"]): Promise<Principal> {
   return { ...user, sessionId: id };
 }
 
-it("resolves HTO intake from the submitting agent and preserves the receipt and gift", async () => {
+it("uses Weatherly for a legacy HTO member and preserves the receipt and gift", async () => {
   const agent = await actor("agent");
   const coordinator = await actor("coordinator");
   const original = {
@@ -77,28 +77,28 @@ it("resolves HTO intake from the submitting agent and preserves the receipt and 
   const result = await submitIntake(agent, draft.id, input);
   expect(result.matter).toMatchObject({
     stage: "pending_review",
-    business: "hto",
-    packageCode: "hto_included",
+    business: "weatherly",
+    packageCode: "complete",
     agentRosterId: roster.id,
   });
   expect(result.submission).toMatchObject({
     processedAt: null,
-    business: "hto",
+    business: "weatherly",
     matterId: result.matter.id,
     snapshot: {
-      business: "hto",
-      packageCode: "hto_included",
+      business: "weatherly",
+      packageCode: "complete",
       gift,
       submitter: original,
     },
   });
-  expect(result.submission.snapshot).not.toHaveProperty("serviceSnapshot");
+  expect(result.submission.snapshot).toHaveProperty("serviceSnapshot.code", "complete");
   expect(result.matter.details).not.toHaveProperty("submitter");
   await prisma.user.update({
     where: { id: agent.id },
     data: {
       name: "Edited Agent",
-      email: "edited-snapshot@example.test",
+      email: `edited-${agent.id}@example.test`,
       brokerage: "Edited Brokerage",
     },
   });
@@ -111,7 +111,7 @@ it("resolves HTO intake from the submitting agent and preserves the receipt and 
     requestId: randomUUID(),
   });
   expect(review).toMatchObject({
-    business: { business: "hto", packageCode: "hto_included" },
+    business: { business: "weatherly", packageCode: "complete" },
     facts: { agentId: agent.id, agentRosterId: roster.id },
   });
   expect(review.intake).toMatchObject({
@@ -124,7 +124,7 @@ it("resolves HTO intake from the submitting agent and preserves the receipt and 
     {
       expectedRevision: review.revision,
       requestId: randomUUID(),
-      business: { business: "hto", packageCode: "hto_included" },
+      business: { business: "weatherly", packageCode: "complete" },
       facts: {
         title: "100 Synthetic Road",
         propertyAddress: "100 Synthetic Road",

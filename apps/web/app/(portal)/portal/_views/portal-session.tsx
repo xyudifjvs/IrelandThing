@@ -8,7 +8,6 @@ export type PortalSession = {
   name: string;
   email: string;
   role: PortalRole;
-  teamLeaderView?: boolean;
 };
 export const PortalSessionContext = createContext<PortalSession | null>(null);
 

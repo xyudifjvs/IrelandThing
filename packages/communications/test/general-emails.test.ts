@@ -167,7 +167,7 @@ async function template() {
     subject: "Week of {{week_of}}",
     body: "<p>Hello for {{week_of}}</p>",
     bodyFormat: "html",
-    sendFromBusiness: "hto",
+    sendFromBusiness: "weatherly",
     defaultTo: ["team@example.test"],
   });
   templates.push(t.id);
@@ -234,18 +234,11 @@ it("limits General merge fields to week_of and uses the current Ohio Monday", as
     status: 403,
   });
 });
-it("previews both exact saved signatures without sending or creating outbox work", async () => {
+it("previews only the saved Weatherly signature without sending or creating outbox work", async () => {
   const before = sends;
-  for (const [business, signature] of [
-    ["hto", hto],
-    ["weatherly", weatherly],
-  ]) {
-    const p = await previewGeneral(
-      owner,
-      input({ sendFromBusiness: business }),
-    );
-    expect(expandSignatureBlocks(p.previewHtml)).toContain(signature);
-  }
+  const preview = await previewGeneral(owner, input());
+  expect(expandSignatureBlocks(preview.previewHtml)).toContain(weatherly);
+  await expect(previewGeneral(owner, input({ sendFromBusiness: "hto" }))).rejects.toThrow();
   expect(sends).toBe(before);
   await expect(
     previewGeneral(owner, input({ body: "{{tc_signature}}" })),
@@ -259,8 +252,8 @@ it("previews both exact saved signatures without sending or creating outbox work
     }),
   ).toBe(0);
 });
-it("requires explicit Send confirmation and configured outbound access, checks sender aliases, and never duplicates a dispatch", async () => {
-  const d = await draft({ sendFromBusiness: "hto" });
+it("requires explicit Send confirmation and configured outbound access, and never duplicates a dispatch", async () => {
+  const d = await draft();
   await expect(
     queueGeneral(service, owner, d.id, {
       revision: d.revision,
@@ -277,14 +270,6 @@ it("requires explicit Send confirmation and configured outbound access, checks s
       confirmed: true,
     }),
   ).rejects.toMatchObject({ code: "OUTBOUND_DISABLED" });
-  aliases = false;
-  await expect(
-    queueGeneral(service, owner, d.id, {
-      revision: d.revision,
-      confirmed: true,
-    }),
-  ).rejects.toMatchObject({ code: "SENDER_NOT_VERIFIED" });
-  aliases = true;
   await queueGeneral(service, owner, d.id, {
     revision: d.revision,
     confirmed: true,
@@ -302,7 +287,7 @@ it("requires explicit Send confirmation and configured outbound access, checks s
   await sendGeneralJob(service, { id: d.id, ownerId: owner.id });
   await sendGeneralJob(service, { id: d.id, ownerId: owner.id });
   expect(sends).toBe(before + 1);
-  expect(rawMime.at(-1)).toContain("office@hometeamohio.com");
+  expect(rawMime.at(-1)).toContain("ireland@weatherlytc.com");
   expect(
     (await prisma.generalEmail.findUniqueOrThrow({ where: { id: d.id } }))
       .status,
@@ -484,8 +469,8 @@ it("does not blindly retry an uncertain provider send or complete its weekly tas
   ).toBe("delivery_unknown");
 });
 
-it("does not invalidate normal transaction Gmail access when alternate-sender permission is absent", async () => {
-  const d = await draft({ sendFromBusiness: "hto" });
+it("does not require alternate-sender permission for the Weatherly mailbox", async () => {
+  const d = await draft();
   await prisma.integrationConnection.update({
     where: { provider_ownerId: { provider: "gmail", ownerId: owner.id } },
     data: { scopes: GMAIL_SCOPES },
@@ -495,7 +480,7 @@ it("does not invalidate normal transaction Gmail access when alternate-sender pe
       revision: d.revision,
       confirmed: true,
     }),
-  ).rejects.toMatchObject({ code: "SENDER_NOT_VERIFIED" });
+  ).resolves.toMatchObject({ status: "queued" });
   expect(
     (
       await prisma.integrationConnection.findUniqueOrThrow({

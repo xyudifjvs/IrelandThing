@@ -8,7 +8,6 @@ import {
 import { prisma } from "@weatherly/db";
 import { listNewIntakes } from "./intakes";
 import { listPortfolioCalendar, listPortfolioDue } from "./calendar";
-import { listTeamTransactions } from "../hto-operations/queries";
 import { listAgentCalendar } from "./agent-calendar";
 import {
   listPortfolioTransactions,
@@ -67,20 +66,6 @@ export function createPortfolioRouter(dependencies: PortfolioDependencies) {
           req.query,
           dependencies,
         ),
-      );
-    }),
-  );
-  router.get(
-    "/team-transactions",
-    asyncHandler(async (req, res) => {
-      res.json(await listTeamTransactions(principal(req), req.query));
-    }),
-  );
-  router.get(
-    "/team-calendar",
-    asyncHandler(async (req, res) => {
-      res.json(
-        await listAgentCalendar(principal(req), req.query, new Date(), true),
       );
     }),
   );

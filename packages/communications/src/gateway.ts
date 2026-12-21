@@ -1,3 +1,4 @@
+import { weatherlyEmail } from "@weatherly/platform/handoff-contracts";
 import {
   OAuth2Client,
   CodeChallengeMethod,
@@ -34,6 +35,11 @@ export interface CommunicationsConfig {
   resendApiKey?: string;
   systemFrom?: string;
 }
+export function weatherlySystemSender(value?: string) {
+  if (!value || /[\r\n]/.test(value)) return undefined;
+  const address = value.match(/^[^<>]*<([^<>]+)>$/)?.[1] ?? value;
+  return address.trim().toLowerCase() === weatherlyEmail ? value : undefined;
+}
 export function communicationsConfig(): CommunicationsConfig {
   return {
     mailbox: process.env.GMAIL_MAILBOX,
@@ -44,7 +50,7 @@ export function communicationsConfig(): CommunicationsConfig {
     outboundEnabled: process.env.OUTBOUND_EMAIL_ENABLED === "true",
     pubsubTopic: process.env.GMAIL_PUBSUB_TOPIC,
     resendApiKey: process.env.RESEND_API_KEY,
-    systemFrom: process.env.SYSTEM_EMAIL_FROM,
+    systemFrom: weatherlySystemSender(process.env.SYSTEM_EMAIL_FROM),
   };
 }
 export function assertConfigured(config: CommunicationsConfig, send = false) {

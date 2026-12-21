@@ -7,6 +7,7 @@ export const transactionSideSchema = z.enum(["buyer", "seller"]);
 export type TransactionSide = z.infer<typeof transactionSideSchema>;
 
 export const weatherlyServiceSchema = z.enum(["essentials", "complete"]);
+export const weatherlyEmail = "ireland@weatherlytc.com";
 export const htoServiceCode = "hto_included";
 
 export const transactionBusinessSchema = z.discriminatedUnion("business", [

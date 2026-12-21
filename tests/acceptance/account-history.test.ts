@@ -1110,7 +1110,7 @@ describe("independent account view states", () => {
       ),
     ).toBe(false);
   });
-  it("shows a quoted closing gift for HTO with no Weatherly service charge", () => {
+  it("shows a historical quoted gift without creating a service charge", () => {
     state();
     ui.responses = {
       "/api/v1/session": {
@@ -1135,7 +1135,7 @@ describe("independent account view states", () => {
     };
     const empty = renderToStaticMarkup(createElement(AccountPage));
     expect(empty).not.toContain("Upcoming payments");
-    expect(empty).not.toContain('href="#payments"');
+    expect(empty).toContain('href="#payments"');
     ui.obligations = [
       {
         matterId: "synthetic-hto-file",
@@ -1776,15 +1776,14 @@ describe("agent timeline mockup behavior", () => {
       ]),
     ).not.toMatch(/<p>|undefined/);
   });
-  it("keeps the HTO note unchanged and always uses the Weatherly compliance note with collapsed loop instructions", () => {
+  it("removes the HTO note and always uses the Weatherly compliance note with collapsed loop instructions", () => {
     const notice = (business: string, packageCode: string) =>
       renderToStaticMarkup(
         createElement(Notice, { business, packageCode, hasCompliance: true }),
       );
     const hto = notice("hto", "complete");
-    expect(hto).toContain('href="mailto:office@hometeamohio.com"');
-    expect(hto).toContain("compliance submissions.");
-    expect(hto).not.toContain("<details");
+    expect(hto).toContain('href="mailto:ireland@weatherlytc.com"');
+    expect(hto).not.toContain("hometeamohio");
     const complete = notice("weatherly", "complete");
     expect(complete).toContain("open the loop and click Submit for Review.");
     expect(complete).toContain("<details");

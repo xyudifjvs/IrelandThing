@@ -81,19 +81,15 @@ export function AgentSidebar({ file }: { file: PortalFile }) {
     undefined,
     true,
   );
-  const service =
-    file.business === "hto"
-      ? null
-      : (bill.data?.service ??
+  const service = bill.data?.service ??
         (file.service
           ? { ...file.service, status: "due_at_closing", paidAt: null }
-          : null));
+          : null);
   const gift = bill.data?.gift;
   const visibleGift = gift && gift.status !== "cancelled" ? gift : null;
   return (
     <aside className={s.sidebar} aria-label="File information">
-      {file.business !== "hto" &&
-        (file.business === "weatherly" || service || visibleGift) && (
+      {(file.business === "weatherly" || service || visibleGift) && (
           <section className={s.panel} aria-label="Your service">
             <h2>Your service</h2>
             {file.business === "weatherly" ? (

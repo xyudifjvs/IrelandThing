@@ -33,7 +33,7 @@ const CoordinatorContact = views.CoordinatorContact!;
 import type { PortalFile } from "../../apps/web/app/(portal)/portal/_views/portal-model";
 
 it.each(["buyer", "seller"])(
-  "displays the HTO email and matching mail link for a %s file",
+  "displays the Weatherly email and matching mail link for older tags for a %s file",
   (side) => {
     const file = {
       business: "hto",
@@ -43,9 +43,9 @@ it.each(["buyer", "seller"])(
     const html = renderToStaticMarkup(
       React.createElement(CoordinatorContact, { file }),
     );
-    expect(html).toContain('href="mailto:office@hometeamohio.com"');
-    expect(html).toContain(">office@hometeamohio.com</a>");
-    expect(html).not.toContain("ireland@weatherlytc.com");
+    expect(html).toContain('href="mailto:ireland@weatherlytc.com"');
+    expect(html).toContain(">ireland@weatherlytc.com</a>");
+    expect(html).not.toContain("hometeamohio.com");
   },
 );
 it("uses the business contact returned to the client, rather than a personal profile address", () => {
@@ -56,7 +56,7 @@ it("uses the business contact returned to the client, rather than a personal pro
   const html = renderToStaticMarkup(
     React.createElement(CoordinatorContact, { file }),
   );
-  expect(html).toContain('href="mailto:office@hometeamohio.com"');
+  expect(html).toContain('href="mailto:ireland@weatherlytc.com"');
   expect(html).not.toContain("personal@example.test");
 });
 it("keeps the Weatherly address for Weatherly files", () => {

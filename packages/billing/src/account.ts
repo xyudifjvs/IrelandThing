@@ -246,6 +246,7 @@ export async function listAccountPayments(
           title: true,
           propertyAddress: true,
           stage: true,
+          packageCode: true,
           business: true,
           details: true,
         },
@@ -257,35 +258,7 @@ export async function listAccountPayments(
         where:
           actor.role === "coordinator"
             ? {}
-            : {
-                OR: [
-                  {
-                    matterId: { in: matters.map((matter) => matter.id) },
-                    kind: { not: "service" },
-                  },
-                  {
-                    matterId: {
-                      in: matters
-                        .filter((matter) => matter.business !== "hto")
-                        .map((matter) => matter.id),
-                    },
-                    kind: "service",
-                  },
-                ],
-              },
-        select: {
-          id: true,
-          matterId: true,
-          kind: true,
-          amountCents: true,
-          currency: true,
-          status: true,
-          snapshot: true,
-          details: true,
-          stripeSessionId: true,
-          createdAt: true,
-          updatedAt: true,
-        },
+            : { matterId: { in: [...byMatter.keys()] } },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       });
       const rows = orders.map((order) => {

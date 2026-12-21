@@ -13,10 +13,10 @@ export async function getAgentMembership(
 ): Promise<AgentMembership> {
   const entry = await db.rosterAgent.findFirst({
     where: { userId, archivedAt: null, user: { role: "agent" } },
-    select: { id: true, business: true },
+    select: { id: true },
   });
   return {
-    business: entry?.business ?? "weatherly",
+    business: "weatherly",
     rosterAgentId: entry?.id ?? null,
   };
 }
@@ -25,7 +25,6 @@ export async function hasAgentAgreementAccess(
   userId: string,
   db: Prisma.TransactionClient = prisma,
 ) {
-  if ((await getAgentMembership(userId, db)).business === "hto") return true;
   const agreement = await db.agreement.findFirst({
     where: { userId, status: "approved", documentId: { not: null } },
     select: { id: true },

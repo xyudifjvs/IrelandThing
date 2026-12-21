@@ -16,12 +16,10 @@ export default function PaymentLink() {
   const [checkoutKey, setCheckoutKey] = useState(() => crypto.randomUUID());
   const file = useData<{
     id: string;
-    business: "hto" | "weatherly" | null;
     stage: string;
   }>(matter ? `/api/v1/matters/${encodeURIComponent(matter)}` : null);
   const selected = file.data?.id === matter ? file.data : null;
   const eligible =
-    selected?.business !== "hto" &&
     Boolean(
       selected &&
       ["under_contract", "closing", "closed"].includes(selected.stage),
@@ -90,9 +88,6 @@ export default function PaymentLink() {
             {file.error}
           </p>
         )}
-        {selected?.business === "hto" && (
-          <p className={s.muted}>Home Team Ohio files have no service fee.</p>
-        )}
         {eligible && (
           <label className={s.todo}>
             <input
@@ -105,7 +100,7 @@ export default function PaymentLink() {
             transaction.
           </label>
         )}
-        {selected?.business !== "hto" && !ready && (
+        {!ready && (
           <div className={s.notice}>
             Connect Ireland’s own Stripe account before preparing payment links.
           </div>

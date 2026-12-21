@@ -77,7 +77,6 @@ export function RosterWorkspace({
       row.email?.toLowerCase().includes(query) ||
       row.brokerage?.toLowerCase().includes(query),
   );
-  const team = matches.filter((row) => row.business === "hto");
   const active = matches.filter(
     (row) =>
       row.business === "weatherly" &&
@@ -254,17 +253,6 @@ export function RosterWorkspace({
           )}
           {roster.data && (
             <>
-              <AgentGroup
-                title="Home Team Ohio"
-                rows={team}
-                selectedId={selected.id}
-                onSelect={select}
-                onArchive={archive}
-                busy={archiveId !== null}
-                empty={
-                  query ? "No team members match." : "No team members yet."
-                }
-              />
               <AgentGroup
                 title="Weatherly agents"
                 rows={active}

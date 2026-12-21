@@ -32,7 +32,6 @@ type Candidate = {
   brokerage: string | null;
   team: string | null;
   officeAddress: string | null;
-  teamLeaderView?: boolean;
   business: "hto" | "weatherly" | null;
   userId: string | null;
   agreementSentOn: string | null;
@@ -82,7 +81,6 @@ async function loadRoster(
             brokerage: true,
             team: true,
             officeAddress: true,
-            teamLeaderView: true,
             business: true,
             userId: true,
             agreementSentOn: true,
@@ -287,7 +285,7 @@ async function loadRoster(
         : null;
       const account = candidate.userId
         ? usersById.get(candidate.userId)
-        : candidate.business !== "hto" && email
+        : email
           ? usersByEmail.get(email)
           : undefined;
       const matchesEmail = (other: string) =>
@@ -339,8 +337,7 @@ async function loadRoster(
       );
       const authorized =
         account &&
-        (candidate.business === "hto" ||
-          signed.some((record) => record.userId === account.id) ||
+        (signed.some((record) => record.userId === account.id) ||
           overrideIds.has(account.id));
       let phase: RosterPhase = "inquiry";
       let phaseOn = civilDay(candidate.createdAt);
@@ -352,8 +349,6 @@ async function loadRoster(
           (record) => record.acceptedAt,
         );
         phaseOn = civilDay(accepted?.acceptedAt ?? account.createdAt);
-      } else if (candidate.business === "hto") {
-        phase = "team_member";
       } else if (pendingInvitation) {
         phase = "invited";
         phaseOn = civilDay(pendingInvitation.createdAt);
@@ -379,8 +374,7 @@ async function loadRoster(
         phaseOn,
         agreementSentOn: sentOn,
         agreementOnFile: signed.length > 0,
-        agreementHistory:
-          candidate.business === "hto" ? [] : attachedAgreements,
+        agreementHistory: attachedAgreements,
         booking,
         invitation,
         inquiries: inquiryHistory,

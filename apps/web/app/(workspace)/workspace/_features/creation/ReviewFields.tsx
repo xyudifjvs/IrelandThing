@@ -3,7 +3,6 @@
 import type {
   ChecklistDateInput,
   DateValue,
-  TransactionBusiness,
 } from "@weatherly/platform/handoff-contracts";
 import { ReviewAgentPicker } from "./ReviewAgentPicker";
 import { reviewDates, type Review, type ReviewFacts } from "./review-model";
@@ -13,26 +12,22 @@ import { checklistDateLabel } from "../../../../../../../packages/matters/src/ch
 
 export function ReviewFields({
   facts,
-  business,
   price,
   dates,
   review,
   displayDates,
   dateError,
   onFacts,
-  onBusiness,
   onPrice,
   onDate,
 }: {
   facts: ReviewFacts;
-  business?: TransactionBusiness;
   price: string;
   dates: ChecklistDateInput[];
   review: Review;
   displayDates?: Map<string, DateValue | null>;
   dateError: string;
   onFacts: (edit: ReviewFacts) => void;
-  onBusiness: (choice: TransactionBusiness | undefined) => void;
   onPrice: (price: string) => void;
   onDate: (item: ChecklistDateInput) => void;
 }) {
@@ -44,46 +39,6 @@ export function ReviewFields({
       <section className={s.section} aria-labelledby="creation-details">
         <h2 id="creation-details">Transaction details</h2>
         <div className={s.grid}>
-          <label>
-            Business
-            <select
-              required
-              value={business?.business ?? ""}
-              onChange={(event) =>
-                onBusiness(
-                  event.target.value === "hto"
-                    ? { business: "hto", packageCode: "hto_included" }
-                    : event.target.value === "weatherly"
-                      ? { business: "weatherly", packageCode: "complete" }
-                      : undefined,
-                )
-              }
-            >
-              <option value="">Select a business</option>
-              <option value="hto">Home Team Ohio</option>
-              <option value="weatherly">Weatherly Transaction Co.</option>
-            </select>
-          </label>
-          {business?.business === "weatherly" && (
-            <label>
-              Service
-              <select
-                value={business.packageCode}
-                onChange={(event) =>
-                  onBusiness({
-                    business: "weatherly",
-                    packageCode:
-                      event.target.value === "complete"
-                        ? "complete"
-                        : "essentials",
-                  })
-                }
-              >
-                <option value="essentials">Contract to Close</option>
-                <option value="complete">Contract to Close + Compliance</option>
-              </select>
-            </label>
-          )}
           <label className={s.fullWidth}>
             Property address
             <input

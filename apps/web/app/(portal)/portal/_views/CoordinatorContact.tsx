@@ -2,13 +2,8 @@ import { emailLink, type PortalFile } from "./portal-model";
 import s from "../_components/portal.module.css";
 
 export function coordinatorContactEmail(
-  file: Pick<PortalFile, "business" | "businessEmail" | "coordinatorEmail">,
+  _file: Pick<PortalFile, "business" | "businessEmail" | "coordinatorEmail">,
 ) {
-  if (file.businessEmail && emailLink(file.businessEmail))
-    return file.businessEmail;
-  if (file.business === "hto") return "office@hometeamohio.com";
-  if (file.coordinatorEmail && emailLink(file.coordinatorEmail))
-    return file.coordinatorEmail;
   return "ireland@weatherlytc.com";
 }
 

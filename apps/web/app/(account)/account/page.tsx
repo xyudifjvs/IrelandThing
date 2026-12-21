@@ -17,7 +17,6 @@ type AccountUser = {
   id: string;
   name: string;
   role: string;
-  teamLeaderView?: boolean;
   business?: string;
   twoFactorEnabled?: boolean;
 };
@@ -38,9 +37,7 @@ export default function Page() {
   return (
     <div className={`weatherly-theme ${s.page}`}>
       {session.data?.user.role === "agent" ? (
-        <AgentPortalHeader
-          teamLeaderView={session.data.user.teamLeaderView === true}
-        />
+        <AgentPortalHeader />
       ) : (
         <header className={s.header}>
           <div className={s.headerInner}>
@@ -85,17 +82,9 @@ export default function Page() {
 function Account({ user }: { user: AccountUser }) {
   const coordinator = user.role === "coordinator";
   const agent = user.role === "agent";
-  const hto = agent && user.business === "hto";
-  const paymentAvailability = useLiveData<{ items: { kind: string }[] }>(
-    hto ? "/api/v1/billing/account/payments?limit=1" : null,
-    undefined,
-    true,
-  );
   const obligations = useFeeObligations(agent);
   const hasObligations = obligations.data.length > 0;
-  const showPayments =
-    coordinator ||
-    (agent && (!hto || !!paymentAvailability.data?.items.length));
+  const showPayments = coordinator || agent;
   return (
     <>
       <div className={s.intro}>

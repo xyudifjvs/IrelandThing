@@ -35,7 +35,7 @@ export async function listPayments(
   if (actor.role === "client") return [];
   const matters = await prisma.matter.findMany({
     where: { ...matterScope(actor), ...(matterId ? { id: matterId } : {}) },
-    select: { id: true, business: true },
+    select: { id: true },
   });
   const orders = await prisma.paymentOrder.findMany({
     where:
@@ -43,22 +43,7 @@ export async function listPayments(
         ? matterId
           ? { matterId }
           : {}
-        : {
-            OR: [
-              {
-                matterId: { in: matters.map((matter) => matter.id) },
-                kind: { not: "service" },
-              },
-              {
-                matterId: {
-                  in: matters
-                    .filter((matter) => matter.business !== "hto")
-                    .map((matter) => matter.id),
-                },
-                kind: "service",
-              },
-            ],
-          },
+        : { matterId: { in: matters.map(({ id }) => id) } },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: page.limit,
     ...(page.cursor ? { cursor: { id: page.cursor }, skip: 1 } : {}),

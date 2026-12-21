@@ -14,8 +14,7 @@ export function AppointmentConfirmations({
   hasCompliance =
     business === "weatherly" ||
     (packageCode ? packageCode === "complete" : hasCompliance);
-  const hto = business === "hto",
-    address = hto ? "office@hometeamohio.com" : "ireland@weatherlytc.com";
+  const address = "ireland@weatherlytc.com";
   return (
     <div className={s.appointmentConfirmations}>
       <strong>
@@ -23,16 +22,14 @@ export function AppointmentConfirmations({
           ? "Weatherly TC · Contract to Close + Compliance"
           : "Keep me in the loop:"}
       </strong>{" "}
-      {hto || hasCompliance
+      {hasCompliance
         ? "Please forward all inspection, appraisal and walkthrough confirmations (including ShowingTime approvals) to "
         : "Please forward all newly executed transaction documents, as well as any inspection, appraisal or walkthrough confirmations (including ShowingTime approvals), to "}
       <a href={emailLink(address)!}>{address}</a>.{" "}
-      {hto
-        ? "I'll work directly out of your loop to manage document organization, signature requests, distribution of executed documents and compliance submissions."
-        : hasCompliance
+      {hasCompliance
           ? "I'll work directly out of your loop to manage document organization, signature requests and distribution of executed documents to the appropriate parties. Once your file is ready, I'll email you so you can open the loop and click Submit for Review."
           : "This allows me to distribute documentation to the appropriate parties and keep everyone informed throughout the transaction."}
-      {!hto && hasCompliance && (
+      {hasCompliance && (
         <details style={{ marginTop: 8 }}>
           <summary>How to add me to your loop</summary>
           <ol>

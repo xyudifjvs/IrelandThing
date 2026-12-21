@@ -66,7 +66,7 @@ async function file(details: object = {}) {
   });
   return m;
 }
-it("resolves current Settings profile email from the file owner, omits it for clients, and keeps file authorization", async () => {
+it("uses the Weatherly address independently of profile edits, omits it for clients, and keeps file authorization", async () => {
   const m = await file();
   await prisma.creationReview.create({
     data: {
@@ -81,7 +81,7 @@ it("resolves current Settings profile email from the file owner, omits it for cl
   });
   expect(await getMatter(agent, m.id)).toHaveProperty(
     "coordinatorEmail",
-    owner.email,
+    "ireland@weatherlytc.com",
   );
   await prisma.user.update({
     where: { id: owner.id },
@@ -89,7 +89,7 @@ it("resolves current Settings profile email from the file owner, omits it for cl
   });
   expect(await getMatter(agent, m.id)).toHaveProperty(
     "coordinatorEmail",
-    prefix + "updated@example.test",
+    "ireland@weatherlytc.com",
   );
   expect(await getMatter(client, m.id)).not.toHaveProperty("coordinatorEmail");
   await expect(
@@ -100,13 +100,13 @@ it("resolves current Settings profile email from the file owner, omits it for cl
     data: { email: owner.email },
   });
 });
-it("uses the recorded confirming coordinator for older files and never picks an arbitrary other account", async () => {
+it("uses the Weatherly address for legacy files", async () => {
   const m = await file({
     fileReview: { status: "confirmed", confirmedById: owner.id },
   });
   expect(await getMatter(agent, m.id)).toHaveProperty(
     "coordinatorEmail",
-    owner.email,
+    "ireland@weatherlytc.com",
   );
   const old = await file({
     fileReview: { status: "confirmed", confirmedById: agent.id },
@@ -130,7 +130,7 @@ it("uses the recorded confirming coordinator for older files and never picks an 
 });
 
 it.each(["buyer", "seller"] as const)(
-  "uses the HTO office contact for %s agent, client and shared timelines, including historical files",
+  "uses the Weatherly contact for %s agent, client and shared timelines, including historical files",
   async (side) => {
     for (const checklistVersion of [null, 1]) {
       const m = await file({
@@ -144,14 +144,14 @@ it.each(["buyer", "seller"] as const)(
         const projected = await getMatter(actor, m.id);
         expect(projected).toHaveProperty(
           "businessEmail",
-          "office@hometeamohio.com",
+          "ireland@weatherlytc.com",
         );
         if (actor.role === "client")
           expect(projected).not.toHaveProperty("coordinatorEmail");
         else
           expect(projected).toHaveProperty(
             "coordinatorEmail",
-            "office@hometeamohio.com",
+            "ireland@weatherlytc.com",
           );
       }
       const share = await createChecklistShare(
@@ -162,7 +162,7 @@ it.each(["buyer", "seller"] as const)(
       const shared = await getPublicChecklist(token);
       expect(shared.matter).toHaveProperty(
         "businessEmail",
-        "office@hometeamohio.com",
+        "ireland@weatherlytc.com",
       );
       expect(shared.matter).not.toHaveProperty("coordinatorEmail");
       await prisma.matter.update({

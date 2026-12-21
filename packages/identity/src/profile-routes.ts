@@ -43,7 +43,6 @@ async function readProfile(userId: string) {
       phone: true,
       team: true,
       officeAddress: true,
-      teamLeaderView: true,
       business: true,
     },
   });
@@ -55,8 +54,6 @@ async function readProfile(userId: string) {
     phone: roster?.phone ?? null,
     team: roster?.team ?? null,
     officeAddress: roster?.officeAddress ?? null,
-    teamLeaderView:
-      roster?.business === "hto" && roster.teamLeaderView === true,
   };
 }
 
@@ -141,9 +138,7 @@ export function registerProfileRoutes(r: Router) {
         });
         if (
           existing &&
-          (existing.business === "hto" ||
-            existing.userId ||
-            existing.archivedAt)
+          (existing.userId || existing.archivedAt)
         )
           throw new HttpError(
             409,

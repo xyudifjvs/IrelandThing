@@ -273,7 +273,7 @@ export function Templates() {
                 phase: side === "general" ? "general" : String(f.get("phase")),
                 sendFromBusiness:
                   side === "general"
-                    ? String(f.get("sendFromBusiness") || "weatherly")
+                    ? "weatherly"
                     : null,
                 defaultTo:
                   side === "general"
@@ -437,11 +437,9 @@ export function Templates() {
                     <select
                       className={s.select}
                       name="sendFromBusiness"
-                      defaultValue={selected?.sendFromBusiness ?? "weatherly"}
+                      defaultValue="weatherly"
+                      disabled
                     >
-                      <option value="hto">
-                        Home Team Ohio (office@hometeamohio.com)
-                      </option>
                       <option value="weatherly">
                         Weatherly TC (ireland@weatherlytc.com)
                       </option>

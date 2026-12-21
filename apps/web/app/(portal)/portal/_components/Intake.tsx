@@ -66,7 +66,7 @@ export default function Intake() {
     );
   return (
     <IntakeForm
-      homeTeamOhio={membership.data.business === "hto"}
+      homeTeamOhio={false}
       offerClosingGifts={membership.data.offerClosingGifts}
     />
   );

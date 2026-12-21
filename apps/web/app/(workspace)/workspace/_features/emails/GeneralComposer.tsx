@@ -30,7 +30,6 @@ export function GeneralComposer({
       { id: string; subject: string; status: string; sentAt: string | null }[]
     >("/api/v1/communications/general/emails", undefined, true);
   const [template, setTemplate] = useState(initialTemplateId || ""),
-    [sender, setSender] = useState("weatherly"),
     [to, setTo] = useState(""),
     [cc, setCc] = useState(""),
     [subject, setSubject] = useState(""),
@@ -57,7 +56,6 @@ export function GeneralComposer({
     setMessage("");
     const t = templates.data?.find((t) => t.id === id && t.side === "general");
     if (t) {
-      setSender(t.sendFromBusiness || "weatherly");
       setTo(t.defaultTo?.join(", ") || "");
       setSubject(t.subject);
       setBody(editorEmailHtml(t.body, t.bodyFormat));
@@ -74,7 +72,7 @@ export function GeneralComposer({
     }
   }, [initialTemplateId, templates.data]);
   const payload = {
-      sendFromBusiness: sender,
+      sendFromBusiness: "weatherly",
       to: addresses(to),
       cc: addresses(cc),
       subject,
@@ -173,12 +171,9 @@ export function GeneralComposer({
                 Send from
                 <select
                   className={s.select}
-                  value={sender}
-                  onChange={(e) => setSender(e.target.value)}
+                  value="weatherly"
+                  disabled
                 >
-                  <option value="hto">
-                    Home Team Ohio (office@hometeamohio.com)
-                  </option>
                   <option value="weatherly">
                     Weatherly TC (ireland@weatherlytc.com)
                   </option>

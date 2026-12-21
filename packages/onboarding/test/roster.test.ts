@@ -119,19 +119,20 @@ afterAll(async () => {
   vi.unstubAllEnvs();
 });
 
-it("binds only the invited HTO account, preserves file business, and keeps the Weatherly agreement gate", async () => {
-  const agentEmail = email("hto");
+it("binds only the invited Weatherly account, preserves file history, and requires approval", async () => {
+  const agentEmail = email("weatherly-invite");
+  await request(coordinator).post("/onboarding/roster").send({ name: "Retired roster type", email: agentEmail, business: "hto" }).expect(400);
   const created = await request(coordinator)
     .post("/onboarding/roster")
     .send({
-      name: "Synthetic HTO",
+      name: "Synthetic Weatherly",
       email: agentEmail,
-      business: "hto",
+      business: "weatherly",
     })
     .expect(201);
   rows.rosterId = created.body.id;
   const uninvited = await request(coordinator).get(`/onboarding/roster/${created.body.id}`).expect(200);
-  expect(nextRosterAction(uninvited.body)?.label).toBe("Send portal invite");
+  expect(uninvited.body.phase).toBe("inquiry");
   const invitation = {
     email: agentEmail,
     role: "agent",
@@ -141,14 +142,15 @@ it("binds only the invited HTO account, preserves file business, and keeps the W
     .post("/identity/invitations")
     .send({ ...invitation, email: email("forged") })
     .expect(422);
+  await request(coordinator).post("/identity/invitations").send(invitation).expect(422);
   const first = await request(coordinator)
     .post("/identity/invitations")
-    .send(invitation)
+    .send({ ...invitation, personalTest: { ownEmailConfirmed: true } })
     .expect(201);
   // Reopening the panel reloads this persisted record, not the send button's local state.
   for (let reopen = 0; reopen < 2; reopen++) {
     const reopened = await request(coordinator).get(`/onboarding/roster/${created.body.id}`).expect(200);
-    expect(reopened.body.phase).toBe("team_member");
+    expect(reopened.body.phase).toBe("invited");
     expect(reopened.body.invitation.createdAt).toBeTruthy();
     expect(reopened.body.agreementHistory).toEqual([]);
     expect(nextRosterAction(reopened.body)?.label).toBe("Resend invite");
@@ -175,7 +177,7 @@ it("binds only the invited HTO account, preserves file business, and keeps the W
     where: { email: agentEmail },
   });
   expect(await getAgentMembership(user.id)).toEqual({
-    business: "hto",
+    business: "weatherly",
     rosterAgentId: created.body.id,
   });
   expect(await prisma.account.count({ where: { userId: user.id } })).toBe(1);
@@ -193,7 +195,7 @@ it("binds only the invited HTO account, preserves file business, and keeps the W
     .get("/api/v1/session")
     .set("Cookie", cookie)
     .expect(200);
-  expect(metadata.body.user.business).toBe("hto");
+  expect(metadata.body.user.business).toBe("weatherly");
   expect(metadata.body.user.twoFactorEnabled).toBe(false);
   await request(authenticated)
     .get("/api/v1/private")
@@ -269,7 +271,7 @@ it("binds only the invited HTO account, preserves file business, and keeps the W
   await request(authenticated)
     .get("/api/v1/private")
     .set("Cookie", cookie)
-    .expect(403);
+    .expect(200);
 });
 
 it("preserves distinct website and verified booking events under one email roster", async () => {

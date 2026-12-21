@@ -157,7 +157,7 @@ async function confirmed(
       propertyAddress: "123 Synthetic Lane",
       side,
       business,
-      packageCode: business === "hto" ? "hto_included" : "complete",
+      packageCode: "complete",
       agentId: agents[0].id,
       details: {
         referenceIntake: {
@@ -187,7 +187,7 @@ it.each([
   "captures only Weatherly's %s intake on creation (%s) and never repeats it",
   async (side, business) => {
     const result = await intake(side, business);
-    const expected = business === "weatherly" ? instructions : "";
+    const expected = instructions;
     expect(result.matter.details).toMatchObject({
       mergeFieldValues: { mls_closing_instructions: expected },
     });
@@ -199,8 +199,8 @@ it.each([
       expectedRevision: review.revision,
       requestId: randomUUID(),
       business: {
-        business,
-        packageCode: business === "hto" ? "hto_included" : "complete",
+        business: "weatherly",
+        packageCode: "complete",
       },
       facts: {
         title: "Synthetic MLS",

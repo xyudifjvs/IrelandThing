@@ -32,7 +32,6 @@ function AuthenticatedPortal({ children }: { children: ReactNode }) {
       name: string;
       email: string;
       role: string;
-      teamLeaderView?: boolean;
     };
   }>("/api/v1/session", undefined, true);
   const [busy, setBusy] = useState(false);
@@ -70,7 +69,7 @@ function AuthenticatedPortal({ children }: { children: ReactNode }) {
   return (
     <div className={`weatherly-theme ${s.page}`}>
       {user?.role === "agent" ? (
-        <AgentPortalHeader teamLeaderView={user?.teamLeaderView === true} />
+        <AgentPortalHeader />
       ) : !allowed ? (
         <header className={s.header}>
           <div className={s.headerInner}>

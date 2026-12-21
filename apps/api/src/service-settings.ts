@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "@weatherly/db";
+import { weatherlyEmail } from "@weatherly/platform/handoff-contracts";
 import { serviceSettings } from "@weatherly/platform/service-settings";
 import {
   assertCoordinator,
@@ -9,6 +10,11 @@ import {
   HttpError,
 } from "@weatherly/platform";
 import { audit } from "@weatherly/matters";
+async function visibleServiceSettings(db?: Parameters<typeof serviceSettings>[0]) {
+  const { id, offerClosingGifts, revision } = await serviceSettings(db);
+  return { id, offerClosingGifts, revision, weatherlyBusinessEmail: weatherlyEmail };
+}
+
 export function createServiceSettingsRouter() {
   const r = Router();
   r.get(
@@ -16,7 +22,7 @@ export function createServiceSettingsRouter() {
     asyncHandler(async (req, res) => {
       assertCoordinator(principal(req));
       res.set("Cache-Control", "private, no-store");
-      res.json(await serviceSettings());
+      res.json(await visibleServiceSettings());
     }),
   );
   r.patch(
@@ -24,12 +30,11 @@ export function createServiceSettingsRouter() {
     asyncHandler(async (req, res) => {
       const actor = principal(req);
       assertCoordinator(actor);
-      const { revision, ...values } = z
+      const { revision, offerClosingGifts } = z
         .object({
           revision: z.number().int().positive(),
           offerClosingGifts: z.boolean(),
-          weatherlyBusinessEmail: z.email().max(254),
-          htoBusinessEmail: z.email().max(254),
+          weatherlyBusinessEmail: z.literal(weatherlyEmail).optional(),
         })
         .strict()
         .parse(req.body);
@@ -37,7 +42,7 @@ export function createServiceSettingsRouter() {
         await prisma.$transaction(async (tx) => {
           const changed = await tx.serviceSettings.updateMany({
             where: { id: "default", revision },
-            data: { ...values, revision: { increment: 1 } },
+            data: { offerClosingGifts, revision: { increment: 1 } },
           });
           if (!changed.count)
             throw new HttpError(
@@ -52,9 +57,9 @@ export function createServiceSettingsRouter() {
             "ServiceSettings",
             "default",
             null,
-            values,
+            { offerClosingGifts },
           );
-          return serviceSettings(tx);
+          return visibleServiceSettings(tx);
         }),
       );
     }),

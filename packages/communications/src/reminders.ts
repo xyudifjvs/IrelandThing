@@ -32,6 +32,10 @@ import {
   collectReminderDates,
   sourcesStillCurrent,
 } from "./private-reminder/deadline-collection";
+import { businessSignature } from "./business-signature";
+import { editorEmailHtml, plainEmailHtml } from "./email-body";
+import { sanitizeSignatureHtml, signaturePlainText } from "./signature-html";
+import { weatherlySystemSender } from "./gateway";
 import { renderDigest } from "./private-reminder/content";
 import { intakeDatabaseClock } from "../../intake/src/receipt-clock";
 export {
@@ -117,16 +121,6 @@ function configuredSettings(env: Environment) {
     leadDays: lead && /^\d+$/.test(lead) ? Number(lead) : undefined,
   });
 }
-function systemSender(value: string | undefined) {
-  if (!value || /[\r\n]/.test(value)) return null;
-  const address = value.match(/^[^<>]*<([^<>]+)>$/)?.[1] || value;
-  if (
-    !z.email().safeParse(address).success ||
-    address.toLowerCase() === "ireland@ireland.com"
-  )
-    return null;
-  return value;
-}
 async function recipient(userId: string) {
   const user = await prisma.user.findUnique({
     where: { id: userId },
@@ -204,10 +198,11 @@ export function createPrivateReminderService(dependencies: Dependencies = {}) {
         reason:
           "Designate Ireland's recipient account and validate the approved reminder schedule; no reminder emails are delivering.",
       };
+    const from = weatherlySystemSender(current.SYSTEM_EMAIL_FROM);
     if (
       current.OUTBOUND_EMAIL_ENABLED !== "true" ||
       !current.RESEND_API_KEY?.trim() ||
-      !systemSender(current.SYSTEM_EMAIL_FROM)
+      !from
     )
       return {
         ready: false as const,
@@ -228,7 +223,7 @@ export function createPrivateReminderService(dependencies: Dependencies = {}) {
         ...settings.data,
         weekdays: [...settings.data.weekdays].sort(),
         email: user.email.toLowerCase(),
-        from: current.SYSTEM_EMAIL_FROM,
+        from,
         transportKeyHash: hash(current.RESEND_API_KEY!),
       }),
     );
@@ -238,7 +233,7 @@ export function createPrivateReminderService(dependencies: Dependencies = {}) {
       settings: settings.data,
       user,
       fingerprint,
-      from: current.SYSTEM_EMAIL_FROM!,
+      from,
       apiKey: current.RESEND_API_KEY!,
     };
   }
@@ -452,11 +447,18 @@ export function createPrivateReminderService(dependencies: Dependencies = {}) {
           "The private digest exceeds the safe email size; review the complete preview instead.",
         );
       const current = check.current;
+      const signature = businessSignature(await prisma.mergeFieldSettings.findUnique({
+        where: { ownerId: current.user.id },
+      }));
+      const htmlSignature = signature.value.trim()
+        ? sanitizeSignatureHtml(editorEmailHtml(signature.value, signature.format))
+        : "";
       request = JSON.stringify({
         from: current.from,
         to: [current.user.email],
         subject: `Weatherly private reminders · ${digest.dateKey}`,
-        text,
+        text: htmlSignature ? `${text}\n\n${signaturePlainText(htmlSignature)}` : text,
+        ...(htmlSignature ? { html: plainEmailHtml(text) + htmlSignature } : {}),
       });
       const encrypted = {
         attemptAt: now().toISOString(),

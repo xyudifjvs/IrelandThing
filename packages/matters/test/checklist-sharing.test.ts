@@ -439,7 +439,7 @@ describe("canonical client checklist sharing", () => {
     );
   });
 
-  it("uses current HTO membership when an agent copies a coordinator link", async () => {
+  it("does not give a legacy HTO roster membership permission to copy a client link", async () => {
     const matter = await fixture();
     const share = await createChecklistShare(actors.owner, matter.id);
     const agent = actors.agent;
@@ -450,11 +450,6 @@ describe("canonical client checklist sharing", () => {
       where: { entityId: agent.id, action: "agent.access_override" },
     });
     try {
-      expect((await copyChecklistShare(agent, matter.id)).url).toBe(share.url);
-      await prisma.rosterAgent.update({
-        where: { id: roster.id },
-        data: { business: "weatherly" },
-      });
       await expect(copyChecklistShare(agent, matter.id)).rejects.toMatchObject({
         status: 404,
       });

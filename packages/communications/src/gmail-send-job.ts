@@ -1,3 +1,4 @@
+import { weatherlyEmail } from "@weatherly/platform/handoff-contracts";
 import { finishComplianceEmail } from "../../matters/src/compliance/service";
 import { emailMimeContent } from "./email-html";
 import { createHash } from "node:crypto";
@@ -19,6 +20,7 @@ import {
   requireSameRecipients,
 } from "./policy";
 import { assertConfigured } from "./gateway";
+import { approvedSender } from "./general-email";
 import { jobActor } from "./gmail-job-actor";
 import { validateAuthoredMergeFields } from "./render-email-fields";
 
@@ -292,13 +294,14 @@ async function dispatchGmail(
       };
   }
   const messageId = `<weatherly-${createHash("sha256").update(sendKey).digest("hex").slice(0, 40)}@${service.config.mailbox!.split("@")[1]}>`;
+  await approvedSender(service, ownerId, "weatherly");
   const transport = nodemailer.createTransport({
     streamTransport: true,
     buffer: true,
     newline: "windows",
   });
   const compiled = await transport.sendMail({
-    from: service.config.mailbox,
+    from: weatherlyEmail,
     to: recipients.to,
     cc: recipients.cc,
     subject: String(snapshot.subject),
@@ -445,7 +448,7 @@ async function dispatchGmail(
         create: {
           providerMessageId: sent.id,
           threadId: thread.id,
-          fromEmail: service.config.mailbox!,
+          fromEmail: weatherlyEmail,
           to: recipients.to,
           cc: recipients.cc,
           subject: String(snapshot.subject),

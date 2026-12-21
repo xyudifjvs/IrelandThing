@@ -15,9 +15,6 @@ export function AgentContactForm({
   onSaved: (id: string) => Promise<void>;
   onCancel: () => void;
 }) {
-  const [business, setBusiness] = useState<"hto" | "weatherly">(
-    agent?.business || "weatherly",
-  );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   return (
@@ -34,8 +31,7 @@ export function AgentContactForm({
           brokerage: String(values.get("brokerage") || ""),
           team: String(values.get("team") || ""),
           officeAddress: String(values.get("officeAddress") || ""),
-          business,
-          teamLeaderView: values.get("teamLeaderView") === "on",
+          ...(agent ? {} : { business: "weatherly" }),
           ...(email && !agent?.email ? { email } : {}),
         };
         setPending(true);
@@ -81,7 +77,7 @@ export function AgentContactForm({
             type="email"
             defaultValue={agent?.email || ""}
             readOnly={!!agent?.email}
-            required={!agent && business === "weatherly"}
+            required={!agent}
           />
         </label>
         <label className={s.field}>
@@ -123,29 +119,6 @@ export function AgentContactForm({
             defaultValue={agent?.officeAddress || ""}
             maxLength={1000}
           />
-        </label>
-        <label className={s.field}>
-          Business
-          <select
-            className={s.input}
-            value={business}
-            onChange={(event) =>
-              setBusiness(event.target.value === "hto" ? "hto" : "weatherly")
-            }
-          >
-            <option value="weatherly">Weatherly TC</option>
-            <option value="hto">Home Team Ohio</option>
-          </select>
-        </label>
-        <label className={s.field}>
-          <span>
-            <input
-              type="checkbox"
-              name="teamLeaderView"
-              defaultChecked={agent?.teamLeaderView === true}
-            />{" "}
-            Team leader view (Home Team Ohio)
-          </span>
         </label>
       </fieldset>
       {error && (

@@ -7,7 +7,6 @@ import type {
   CreationConfirm,
   CreationPerson,
   SourceVersion,
-  TransactionBusiness,
 } from "@weatherly/platform/handoff-contracts";
 import SavedIntakeDetails from "../../../../_components/SavedIntakeDetails";
 import { api, mutate } from "../../_components/data";
@@ -41,9 +40,6 @@ export function CreationReview({
     Record<string, ChecklistDateInput>
   >({});
   const [peopleEdits, setPeopleEdits] = useState<CreationPerson[]>();
-  const [business, setBusiness] = useState<TransactionBusiness | undefined>(
-    initial.business,
-  );
   const [priceEdit, setPriceEdit] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -55,6 +51,9 @@ export function CreationReview({
   const extracting = isExtracting(review);
   const confirmedMatter = review.confirmedMatterId;
   const proposal = review.extraction.proposal;
+  const business = review.business?.business === "weatherly"
+    ? review.business
+    : { business: "weatherly", packageCode: "complete" } as const;
   const facts = suggestFacts({ ...review.facts, ...factEdits }, proposal);
   const people =
     peopleEdits ??
@@ -131,7 +130,6 @@ export function CreationReview({
     setFactEdits({});
     setDateEdits({});
     setPeopleEdits(undefined);
-    setBusiness(next.business);
     setPriceEdit(undefined);
     setStale(false);
   }
@@ -161,7 +159,7 @@ export function CreationReview({
             ? { purchasePriceCents: priceCents() }
             : {}),
         },
-        ...(business ? { business } : {}),
+        business,
         dates: proposal ? dates : [...dateOverrides.values()],
         ...(peopleEdits || (proposal && !review.peopleEdited)
           ? { people }
@@ -200,8 +198,7 @@ export function CreationReview({
   async function confirm() {
     if (dateError) throw Error(dateError);
     const address = facts.propertyAddress?.trim();
-    if (!business || !address)
-      throw Error("Choose a business and enter the property address.");
+    if (!address) throw Error("Enter the property address.");
     if (people.some(({ name }) => !name.trim()))
       throw Error("Enter a name for each person or remove the incomplete row.");
     const key = `confirm.${review.id}`;
@@ -284,7 +281,6 @@ export function CreationReview({
         <fieldset disabled={busy || stale} className={s.editor}>
           <ReviewFields
             facts={facts}
-            business={business}
             price={price}
             dates={dates}
             displayDates={displayDates}
@@ -293,7 +289,6 @@ export function CreationReview({
             onFacts={(edit) =>
               setFactEdits((current) => ({ ...current, ...edit }))
             }
-            onBusiness={setBusiness}
             onPrice={setPriceEdit}
             onDate={(item) =>
               setDateEdits((current) => ({ ...current, [item.key]: item }))

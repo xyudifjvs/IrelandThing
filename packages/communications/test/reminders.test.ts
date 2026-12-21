@@ -35,7 +35,7 @@ const defaultEnv = () =>
     OUTBOUND_EMAIL_ENABLED: "true",
     REMINDER_RECIPIENT_USER_ID: ownerId,
     RESEND_API_KEY: "re_synthetic_never_external",
-    SYSTEM_EMAIL_FROM: "Weatherly <system@example.org>",
+    SYSTEM_EMAIL_FROM: "Weatherly <ireland@weatherlytc.com>",
   }) as Record<string, string | undefined>;
 function fixture(
   options: {

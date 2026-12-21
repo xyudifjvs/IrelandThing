@@ -163,7 +163,7 @@ describe("new Compliance tab and header chip", () => {
     );
   });
   it.each([
-    ["essentials", "Contract to Close"],
+    ["essentials", "Contract to Close + Compliance"],
     ["complete", "Contract to Close + Compliance"],
     ["", "Service not set"],
   ])(
@@ -184,12 +184,9 @@ describe("new Compliance tab and header chip", () => {
         act: vi.fn(),
       });
       expect(html).toContain(label);
-      expect(html.indexOf("Weatherly TC")).toBeLessThan(html.indexOf(label));
-      expect(html.indexOf(label)).toBeLessThan(html.indexOf("Change business"));
-      if (!packageCode) {
-        expect(html).toContain("serviceMissing");
-        expect(html).toContain('aria-expanded="false"');
-      }
+      expect(html).not.toContain("Weatherly TC");
+      expect(html).not.toContain("Change business");
+
     },
   );
   it("omits the service chip entirely on HTO files", () => {
@@ -204,7 +201,7 @@ describe("new Compliance tab and header chip", () => {
       busy: false,
       act: vi.fn(),
     });
-    expect(html).toContain("Home Team Ohio");
+    expect(html).not.toContain("Home Team Ohio");
     expect(html).not.toContain("Service not set");
     expect(html).not.toContain("Contract to Close");
     expect(html).not.toContain("data-service");

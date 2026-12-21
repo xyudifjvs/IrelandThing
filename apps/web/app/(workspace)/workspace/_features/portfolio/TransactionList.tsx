@@ -15,18 +15,11 @@ const statuses = {
   terminated: "Terminated",
   all: "All",
 };
-const businesses = {
-  all: "All businesses",
-  hto: "Home Team Ohio",
-  weatherly: "Weatherly TC",
-};
-
 type Transaction = {
   id: string;
   propertyAddress: string;
   side: string;
   stage: string;
-  business: "hto" | "weatherly";
   agentName: string | null;
   nextDeadline: Milestone | null;
   closing: string | null;
@@ -65,7 +58,6 @@ function Filter<T extends string>({
 
 export function TransactionList() {
   const [status, setStatus] = useState<keyof typeof statuses>("active");
-  const [business, setBusiness] = useState<keyof typeof businesses>("all");
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [q, setQuery] = useState("");
@@ -78,7 +70,6 @@ export function TransactionList() {
   }, [search]);
   const params = new URLSearchParams({
     status,
-    business,
     q,
     page: String(page),
     limit: "30",
@@ -101,15 +92,6 @@ export function TransactionList() {
           options={statuses}
           onChange={(value) => {
             setStatus(value);
-            setPage(1);
-          }}
-        />
-        <Filter
-          label="Business"
-          selected={business}
-          options={businesses}
-          onChange={(value) => {
-            setBusiness(value);
             setPage(1);
           }}
         />
@@ -146,7 +128,6 @@ export function TransactionList() {
                       <tr>
                         {[
                           "Property",
-                          "Business",
                           "Agent",
                           "Side",
                           "To send",
@@ -172,17 +153,6 @@ export function TransactionList() {
                             <small className={p.meta}>
                               {label(file.stage)}
                             </small>
-                          </td>
-                          <td data-label="Business">
-                            <span
-                              className={
-                                file.business === "hto"
-                                  ? p.htoPill
-                                  : p.weatherlyPill
-                              }
-                            >
-                              {businesses[file.business]}
-                            </span>
                           </td>
                           <td data-label="Agent">{file.agentName || "—"}</td>
                           <td data-label="Side">{label(file.side)}</td>

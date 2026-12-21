@@ -55,7 +55,7 @@ export async function saveTemplate(
         ])
         .nullable()
         .optional(),
-      sendFromBusiness: z.enum(["hto", "weatherly"]).nullable().optional(),
+      sendFromBusiness: z.literal("weatherly").nullable().optional(),
       defaultTo: z.array(z.email()).max(80).optional(),
       phase: z.string().min(1).max(100),
       subject: z

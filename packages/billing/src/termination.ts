@@ -1,3 +1,4 @@
+import { htoServiceCode } from "@weatherly/platform/handoff-contracts";
 import { z } from "zod";
 import type Stripe from "stripe";
 import { prisma, Prisma } from "@weatherly/db";
@@ -34,12 +35,12 @@ const jobKey = (id: string, session: string) =>
   `billing-expire-checkout:${id}:${session}`;
 
 function fileCancellation(matter: {
-  business: "hto" | "weatherly" | null;
+  packageCode: string;
   stage: string;
   details: unknown;
   checklistVersion: number | null;
 }): CheckoutCancellation | null {
-  if (matter.business === "hto") return "hto_exempt";
+  if (matter.packageCode === htoServiceCode) return "hto_exempt";
   if (
     isPreClosingTermination(matter) ||
     (matter.checklistVersion !== null && matter.stage === "terminated")

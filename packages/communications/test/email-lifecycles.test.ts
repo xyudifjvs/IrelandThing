@@ -9,7 +9,7 @@ import { GMAIL_SCOPES, type GmailProvider } from "../src/gateway";
 const suffix = randomUUID(),
   ownerId = "lifecycle-owner-" + suffix,
   providerThreadId = "true-gmail-thread-" + suffix;
-const mailbox = "lifecycle-" + suffix + "@example.test",
+const mailbox = "ireland@weatherlytc.com",
   lender = "lender-" + suffix + "@example.test";
 const owner: Principal = {
   id: ownerId,

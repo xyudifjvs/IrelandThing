@@ -1,4 +1,4 @@
-import { serviceSettings } from "@weatherly/platform/service-settings";
+import { weatherlyEmail } from "@weatherly/platform/handoff-contracts";
 import { type Principal, HttpError } from "@weatherly/platform";
 import { z } from "zod";
 import { requireMatter, matterScope } from "../access";
@@ -7,7 +7,6 @@ import { deadlineProjection, audienceAllows } from "./deadline-fields";
 import { fileReviewPending } from "../file-review";
 import { approvedWorkflowTaskDates } from "../rules";
 import { projectTaskFields, agentMatterDetails } from "./task-fields";
-import { portalCoordinatorEmail } from "./coordinator-contact";
 import { canonicalPortalTimeline } from "./canonical-timeline";
 import {
   legacyClientPresentation,
@@ -297,17 +296,8 @@ export async function getMatter(actor: Principal, id: string) {
   );
   if (!matter || (actor.role === "client" && fileReviewPending(matter)))
     throw new HttpError(404, "MATTER_NOT_FOUND", "Matter not found");
-  const offerings = actor.role !== "coordinator" ? await serviceSettings() : null;
-  const businessEmail = offerings
-    ? matter.business === "hto"
-      ? offerings.htoBusinessEmail
-      : offerings.weatherlyBusinessEmail
-    : undefined;
-  const coordinatorEmail = actor.role === "agent"
-    ? matter.business === "hto"
-      ? businessEmail
-      : await portalCoordinatorEmail(matter)
-    : undefined;
+  const businessEmail = actor.role !== "coordinator" ? weatherlyEmail : undefined;
+  const coordinatorEmail = actor.role === "agent" ? weatherlyEmail : undefined;
   const info = matter.details && typeof matter.details === "object" && !Array.isArray(matter.details) ? matter.details : {};
   const reference = info.referenceIntake as { variant?: string } | undefined;
   const hasCompliance = matter.packageCode === "complete" || info.complianceIncluded === true || (matter.business === "hto" && typeof reference?.variant === "string" && reference.variant.endsWith("-compliance"));

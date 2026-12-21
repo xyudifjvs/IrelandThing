@@ -15,7 +15,6 @@ import {
   queueIntakeDocumentCleanup,
 } from "@weatherly/documents";
 import { createMattersRouter } from "@weatherly/matters";
-import { asyncHandler, principal } from "@weatherly/platform";
 import { seedMatterChecklist } from "../../../packages/matters/src/checklist/persistence";
 import {
   applyHtoChecklistClosingDate,
@@ -23,7 +22,6 @@ import {
 } from "../../../packages/matters/src/checklist/date-commands";
 import { seedMatterPeople } from "../../../packages/matters/src/people/seed";
 import { matterChanged } from "../../../packages/matters/src/change-hook";
-import { changeFileBusiness } from "../../../packages/matters/src/commands/file-business";
 import type { FileLifecycleEffects } from "../../../packages/matters/src/commands/file-actions";
 import { updateFileFacts } from "../../../packages/matters/src/commands/file-facts";
 import { createPortfolioRouter } from "../../../packages/matters/src/portfolio/router";
@@ -58,18 +56,6 @@ export function mountFileWorkspace(app: Express) {
     effects: fileLifecycle,
     canonicalCreation: true,
   });
-  matters.patch(
-    "/:id/business",
-    asyncHandler(async (req, res) =>
-      res.json(
-        await changeFileBusiness(
-          principal(req),
-          String(req.params.id),
-          req.body,
-        ),
-      ),
-    ),
-  );
   app.use("/api/v1/matters", matters);
   app.use(
     ["/api/v1/intakes", "/api/v1/intake"],

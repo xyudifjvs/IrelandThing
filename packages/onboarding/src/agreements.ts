@@ -131,12 +131,6 @@ export async function recordAgreement(actor: Principal, raw: unknown) {
       : null;
     if (!agent) await lockLegacyRecipient(tx, data.userId);
     if (agent) {
-      if (agent.business === "hto")
-        throw new HttpError(
-          409,
-          "HTO_AGREEMENT_NOT_REQUIRED",
-          "Home Team Ohio agents do not need a service agreement.",
-        );
       if (![agent.userId, agent.normalizedEmail].includes(data.userId))
         throw new HttpError(
           409,
@@ -268,12 +262,6 @@ export function registerAgreementRoutes(r: Router) {
           if (existing.rosterAgentId) {
             const agent =
               roster ?? (await lockRosterAgent(tx, existing.rosterAgentId));
-            if (agent.business === "hto")
-              throw new HttpError(
-                409,
-                "HTO_AGREEMENT_NOT_REQUIRED",
-                "Home Team Ohio agents do not need a service agreement.",
-              );
             if (
               existing.status === "approved" &&
               (status !== "approved" ||

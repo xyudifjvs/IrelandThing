@@ -1,5 +1,5 @@
 import { Router, type RequestHandler } from "express";
-import { serviceSettings } from "@weatherly/platform/service-settings";
+import { weatherlyEmail } from "@weatherly/platform/handoff-contracts";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { prisma, Prisma } from "@weatherly/db";
@@ -388,20 +388,16 @@ export async function getPublicChecklist(token: string) {
         deadlines,
         details,
         checklistVersion,
-        business,
+        business: _business,
         deadlineTimeZone,
         side,
         documents,
         contacts,
         ...summary
       } = matter;
-      const offerings = await serviceSettings(tx);
       const portalMatter = {
         ...summary,
-        businessEmail:
-          business === "hto"
-            ? offerings.htoBusinessEmail
-            : offerings.weatherlyBusinessEmail,
+        businessEmail: weatherlyEmail,
         side,
         closedOn: portalClosedDate(matter, tasks, "client"),
       };

@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { asyncHandler, principal } from "@weatherly/platform";
+import { asyncHandler, HttpError, principal } from "@weatherly/platform";
 import {
   confirmCreationReview,
   type CreationReviewDependencies,
@@ -66,7 +66,9 @@ export function createCreationReviewRouter(
   );
   router.post(
     "/:id/confirm",
-    asyncHandler(async (req, res) =>
+    asyncHandler(async (req, res) => {
+      if (req.body?.business?.business === "hto")
+        throw new HttpError(422, "INVALID_BUSINESS", "New files use Weatherly Transaction Co.");
       res.json(
         await confirmCreationReview(
           principal(req),
@@ -74,8 +76,8 @@ export function createCreationReviewRouter(
           req.body,
           dependencies,
         ),
-      ),
-    ),
+      );
+    }),
   );
   return router;
 }

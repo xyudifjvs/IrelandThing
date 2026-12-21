@@ -73,17 +73,13 @@ async function queueAgreement(
   )
     return false;
   if (
-    request.inquiry.rosterAgent?.business === "hto" ||
     request.inquiry.rosterAgent?.archivedAt ||
     ["closed", "approved", "agreement_sent"].includes(request.inquiry.status)
   ) {
     await tx.serviceAgreementEmail.update({
       where: { inquiryId },
       data: {
-        state:
-          request.inquiry.rosterAgent?.business === "hto"
-            ? "not_required"
-            : "cancelled",
+        state: "cancelled",
       },
     });
     return false;
@@ -157,9 +153,7 @@ export async function agreementRequests(
       name: inquiry.name,
       email: inquiry.email,
       state:
-        inquiry.rosterAgent?.business === "hto"
-          ? "not_required"
-          : inquiry.rosterAgent?.archivedAt ||
+        inquiry.rosterAgent?.archivedAt ||
               ["closed", "approved", "agreement_sent"].includes(inquiry.status)
             ? "cancelled"
             : r.state === "waiting"
@@ -247,8 +241,6 @@ export async function sendQueuedServiceAgreement(
     });
     return { blocked: true };
   };
-  if (request.inquiry.rosterAgent?.business === "hto")
-    return block("not_required");
   if (
     request.inquiry.rosterAgent?.archivedAt ||
     ["closed", "approved", "agreement_sent"].includes(request.inquiry.status)

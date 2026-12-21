@@ -220,7 +220,7 @@ for (const business of ["weatherly", "hto"] as const)
         const result = await submitIntake(actor, draft.id, input);
         ids.push(result.matter.id);
         expect(result.submission.snapshot).toMatchObject({
-          gift: { requested: false }, complianceIncluded: business === "weatherly" || compliance,
+          gift: { requested: false }, complianceIncluded: true,
         });
         expect(
           (
@@ -319,7 +319,7 @@ it("retains historical gifts and blocks new quoting, ordering and checkout befor
   await prisma.giftOrder.delete({ where: { id: gift.id } });
   await prisma.paymentOrder.delete({ where: { id: order.id } });
 });
-it("uses editable business note addresses and compliance status on agents only, with coordinator-only revisioned settings", async () => {
+it("uses the Weatherly contact address and compliance status on agents only, with coordinator-only revisioned settings", async () => {
   const app = express();
   app.use(express.json());
   let actor = coordinator;
@@ -345,8 +345,7 @@ it("uses editable business note addresses and compliance status on agents only, 
     .send({
       revision: settings.revision,
       offerClosingGifts: false,
-      weatherlyBusinessEmail: "new-weatherly@example.test",
-      htoBusinessEmail: "new-hto@example.test",
+      weatherlyBusinessEmail: "ireland@weatherlytc.com",
     });
   expect(changed.status).toBe(200);
   const stale = await request(app)
@@ -354,8 +353,7 @@ it("uses editable business note addresses and compliance status on agents only, 
     .send({
       revision: settings.revision,
       offerClosingGifts: true,
-      weatherlyBusinessEmail: "bad@example.test",
-      htoBusinessEmail: "bad@example.test",
+      weatherlyBusinessEmail: "ireland@weatherlytc.com",
     });
   expect(stale.status).toBe(409);
   for (const business of ["weatherly", "hto"] as const)
@@ -385,7 +383,7 @@ it("uses editable business note addresses and compliance status on agents only, 
       });
       ids.push(file.id);
       expect(await getMatter(agent, file.id)).toMatchObject({
-        businessEmail: `new-${business}@example.test`,
+        businessEmail: "ireland@weatherlytc.com",
         hasCompliance: compliance,
       });
     }

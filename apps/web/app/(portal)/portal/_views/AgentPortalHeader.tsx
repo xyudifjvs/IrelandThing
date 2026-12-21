@@ -8,11 +8,7 @@ import { PortalBrand } from "./PortalBrand";
 import { useData } from "../../../(workspace)/workspace/_components/data";
 import s from "../_components/portal.module.css";
 
-export function AgentPortalHeader({
-  teamLeaderView = false,
-}: {
-  teamLeaderView?: boolean;
-}) {
+export function AgentPortalHeader() {
   const pathname = usePathname();
   const drafts = useData<{ id: string }[]>("/api/v1/intake/drafts");
   useEffect(() => {
@@ -51,8 +47,7 @@ export function AgentPortalHeader({
             aria-current={
               !calendar &&
               !account &&
-              !draftsPage &&
-              !pathname.startsWith("/portal/team/")
+              !draftsPage
                 ? "page"
                 : undefined
             }
@@ -71,15 +66,6 @@ export function AgentPortalHeader({
           >
             Drafts{drafts.data?.length ? ` (${drafts.data.length})` : ""}
           </Link>
-          {teamLeaderView && (
-            <details className={s.teamMenu}>
-              <summary>Team</summary>
-              <div>
-                <Link href="/portal/team/calendar">Team calendar</Link>
-                <Link href="/portal/team/transactions">Team transactions</Link>
-              </div>
-            </details>
-          )}
           <span className={s.navDivider} aria-hidden="true" />
           <Link href="/account" aria-current={account ? "page" : undefined}>
             Account

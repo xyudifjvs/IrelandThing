@@ -85,9 +85,9 @@ async function matterDetails(
         "Resolve the existing service order before changing this file's business or package.",
       );
   }
-  if (business === "hto") return next;
 
   const savedIntakeTerms = jsonObject(pending?.intake.snapshot).serviceSnapshot;
+  if (business === "hto") return next;
   const retained = jsonObject(savedIntakeTerms ?? serviceSnapshot);
   if (
     pending?.matter.packageCode === packageCode &&

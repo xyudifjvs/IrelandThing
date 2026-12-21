@@ -101,7 +101,7 @@ function AgentProfile({
     ["Invited", agent.invitation?.createdAt],
     ["Active", agent.phase === "active" ? agent.phaseOn : null],
   ];
-  const signupSteps = agent.business === "hto" ? steps.slice(-2) : steps;
+  const signupSteps = steps;
 
   async function materialize() {
     if (!agent.source) return agent;
@@ -130,13 +130,6 @@ function AgentProfile({
     <>
       {confirmation.dialog}
       <div className={styles.identity}>
-        <p className={styles.business}>
-          {agent.business === "hto" ? "Home Team Ohio" : "Weatherly TC"}
-        </p>
-        {agent.personalTest && (
-          <p>Personal test · No signed agreement recorded</p>
-        )}
-        {agent.brokerage && <p>{agent.brokerage}</p>}
         {agent.email && (
           <p>
             <a href={`mailto:${agent.email}`}>{agent.email}</a>
@@ -198,9 +191,6 @@ function AgentProfile({
       />
       <section className={styles.detailSection}>
         <h3>Sign-up</h3>
-        {agent.business === "hto" && (
-          <p>Team member · No service agreement or fee needed</p>
-        )}
         <ol className={styles.steps}>
           {signupSteps.map(([step, date]) => (
             <li key={step ?? ""}>

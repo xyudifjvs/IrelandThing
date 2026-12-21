@@ -24,9 +24,6 @@ type Configuration = {
     signature: string;
     signatureFormat?: "plain" | "html";
     signatureMode?: "editor" | "html";
-    htoSignature?: string;
-    htoSignatureFormat?: "plain" | "html";
-    htoSignatureMode?: "editor" | "html";
     serviceAgreementLink?: string;
     reviewLink: string;
     revision: number | null;
@@ -287,9 +284,6 @@ export function BuiltinMergeFields() {
                 signature: String(values.get("signature")),
                 signatureFormat: "html",
                 signatureMode: String(values.get("signatureMode")),
-                htoSignature: String(values.get("htoSignature")),
-                htoSignatureFormat: "html",
-                htoSignatureMode: String(values.get("htoSignatureMode")),
                 serviceAgreementLink: String(
                   values.get("serviceAgreementLink") || "",
                 ),
@@ -318,14 +312,6 @@ export function BuiltinMergeFields() {
               defaultValue={query.data.settings.signature}
               format={query.data.settings.signatureFormat}
               mode={query.data.settings.signatureMode}
-              disabled={busy}
-            />
-            <SignatureEditor
-              name="htoSignature"
-              label="Signature – Home Team Ohio"
-              defaultValue={query.data.settings.htoSignature || ""}
-              format={query.data.settings.htoSignatureFormat}
-              mode={query.data.settings.htoSignatureMode}
               disabled={busy}
             />
             <label className={s.field} id="service-agreement-link">

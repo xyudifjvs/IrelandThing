@@ -302,8 +302,9 @@ export function ClosingFactsForm({
         <legend>Property</legend>
         {linked && !row?.address && (
           <p className={s.muted}>
-            Saved address: {row?.propertyAddress}. Enter its components to
-            include them in the CSV.
+            {weatherly
+              ? "No address is saved for this file."
+              : `Saved address: ${row?.propertyAddress}. Enter its components to include them in the CSV.`}
           </p>
         )}
         <div className={s.fields}>

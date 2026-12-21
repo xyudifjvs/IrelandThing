@@ -59,7 +59,9 @@ it("shares closing and price changes, scopes agent rows, and keeps manual and ar
         ...data,
       },
     });
-  const closing = await file("Soon");
+  const closing = await file("Soon", {
+    propertyAddress: key + " 190 Glenkirk Drive 101B, Blacklick, OH 43004",
+  });
   const archived = await file("Terminated history", {
     stage: "archived",
     details: { termination: { at: "2026-12-16T00:00:00Z" } },
@@ -148,7 +150,7 @@ it("shares closing and price changes, scopes agent rows, and keeps manual and ar
   expect(before.rows.map(({ id }) => id)).toEqual(
     expect.arrayContaining([closing.id, later.id, archived.id]),
   );
-  expect(before.rows.map(({ id }) => id)).not.toContain(historical.id);
+  expect(before.rows.map(({ id }) => id)).toContain(historical.id);
   expect(before.rows.map(({ id }) => id)).not.toContain(hidden.id);
   expect(before.rows.find(({ id }) => id === archived.id)).toMatchObject({
     status: "terminated",
@@ -211,12 +213,20 @@ it("shares closing and price changes, scopes agent rows, and keeps manual and ar
   });
   const operations = await listTransactionView(
     owner,
-    { agent: roster.id, range: "this_month" },
+    { agent: roster.id, productionRange: "this_month" },
     true,
     now,
   );
   expect(operations.metrics).toMatchObject({ closed: 2, volume: "46250000" });
   expect(operations.rows.some(({ manual }) => manual)).toBe(true);
+  expect(
+    operations.rows.find(({ id }) => id === closing.id)?.editorAddress,
+  ).toEqual({
+    street: key + " 190 Glenkirk Drive 101B",
+    city: "Blacklick",
+    state: "OH",
+    zip: "43004",
+  });
   expect((await view()).rows.every(({ manual }) => !manual)).toBe(true);
   const edit = await request(app)
     .patch("/weatherly-operations/files/" + closing.id)
@@ -258,5 +268,57 @@ it("shares closing and price changes, scopes agent rows, and keeps manual and ar
   );
   expect(lastYear.rows).toEqual([
     expect.objectContaining({ id: historical.id, finalPrice: 18000000 }),
+  ]);
+
+  const filtered = await listTransactionView(
+    agent,
+    { range: "last_year", productionRange: "last_year", side: "seller" },
+    false,
+    now,
+  );
+  expect(filtered.rows).toEqual([]);
+  expect(filtered.metrics).toMatchObject({
+    active: 2,
+    closingSoon: 1,
+    closed: 1,
+    volume: "18000000",
+  });
+  const datedHistory = await listTransactionView(
+    agent,
+    { range: "last_year" },
+    false,
+    now,
+  );
+  expect(datedHistory.rows.map(({ id }) => id)).toEqual([historical.id]);
+  expect(datedHistory.metrics.closed).toBe(0);
+
+  const paged = await listTransactionView(
+    agent,
+    { page: "2", side: "buyer" },
+    false,
+    now,
+  );
+  expect(paged.rows).toEqual([]);
+  const exported = await listTransactionView(
+    agent,
+    { page: "2", side: "buyer", export: "1" },
+    false,
+    now,
+  );
+  expect(exported.rows.map(({ id }) => id)).toEqual(
+    (await view()).rows.map(({ id }) => id),
+  );
+  expect(exported.rows).toHaveLength(exported.total);
+  expect(
+    (await listTransactionView(stranger, { export: "1" }, false, now)).rows,
+  ).toEqual([]);
+  const agentNameSearch = await listTransactionView(
+    owner,
+    { q: key, agent: roster.id, side: "seller" },
+    true,
+    now,
+  );
+  expect(agentNameSearch.rows).toEqual([
+    expect.objectContaining({ side: "seller" }),
   ]);
 });

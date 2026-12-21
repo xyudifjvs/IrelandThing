@@ -7,10 +7,25 @@ import {
 import { z } from "zod";
 import { matterScope } from "../access";
 import { fileReviewPending } from "../file-review";
+import { exactAddressKey, formatHtoAddress } from "../hto-operations/address";
 import { htoAddress, htoClientName } from "../hto-operations/contracts";
 import { htoInclude, decimalCents } from "../hto-operations/storage";
 import { archivedOutcome, closingRecord } from "./closing-record";
 import { addCivilDays, civilDay, milestoneInclude, object } from "./milestones";
+
+const postalStates = new Set(
+  "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY AS GU MP PR VI".split(
+    " ",
+  ),
+);
+
+const period = z.enum([
+  "this_month",
+  "last_month",
+  "this_year",
+  "last_year",
+  "all_time",
+]);
 
 const filters = z
   .object({
@@ -18,9 +33,9 @@ const filters = z
       .enum(["all", "under_contract", "closed", "terminated"])
       .default("all"),
     side: z.enum(["all", "buyer", "seller"]).default("all"),
-    range: z
-      .enum(["this_month", "last_month", "this_year", "last_year", "all_time"])
-      .default("this_year"),
+    range: period.default("all_time"),
+    productionRange: period.default("this_year"),
+    export: z.literal("1").optional(),
     agent: z.string().max(200).optional(),
     q: z.string().trim().max(200).default(""),
     page: z.coerce.number().int().min(1).default(1),
@@ -53,6 +68,42 @@ export function transactionClients(file: {
     : [];
 }
 
+function editorAddress(file: Pick<File, "propertyAddress" | "details">) {
+  const full = file.propertyAddress.trim();
+  if (!full) return null;
+  const stored = htoAddress.safeParse(object(file.details).structuredAddress);
+  if (
+    stored.success &&
+    exactAddressKey(formatHtoAddress(stored.data)) === exactAddressKey(full)
+  )
+    return stored.data;
+
+  // Read the postal suffix from the right, keeping any unit in the street.
+  const parts = full.split(",").map((part) => part.trim());
+  const tail = parts[parts.length - 1] ?? "";
+  const postal = /^(.*?)(?:\s+|^)([A-Za-z]{2})(?:\s+(\d{5}(?:-\d{4})?))?$/.exec(
+    tail,
+  );
+  const zipOnly = /^(.*?)(?:\s+|^)(\d{5}(?:-\d{4})?)$/.exec(tail);
+  const hasState =
+    postal &&
+    postalStates.has(postal[2]?.toUpperCase() ?? "") &&
+    (postal[3] || parts.length >= 3 || tail.length === 2);
+  const state = hasState ? (postal[2]?.toUpperCase() ?? "") : "";
+  const zip = hasState
+    ? (postal[3] ?? "")
+    : parts.length > 1
+      ? (zipOnly?.[2] ?? "")
+      : "";
+  if (state || zip) {
+    const remainder = (hasState ? postal[1] : zipOnly?.[1])?.trim();
+    if (remainder) parts[parts.length - 1] = remainder;
+    else parts.pop();
+  }
+  const city = parts.length > 1 ? (parts.pop() ?? "") : "";
+  return { street: parts.join(", ") || full, city, state, zip };
+}
+
 function fromMatter(file: File, operations: boolean) {
   const status = archivedOutcome(file);
   const { actualCloseDate, contractCloseDate, scheduled } = closingRecord(file);
@@ -78,6 +129,7 @@ function fromMatter(file: File, operations: boolean) {
     manual: null,
     ...(operations
       ? {
+          editorAddress: editorAddress(file),
           editorClients: file.contacts.map(({ id, name, email, phone }) => ({
             id,
             name,
@@ -168,6 +220,7 @@ export async function listTransactionView(
       "This transaction history is available to agents.",
     );
   const filter = filters.parse(raw);
+  const exporting = filter.export === "1";
   const today = civilDay(now);
   const year = Number(today.slice(0, 4));
   const lastMonth = new Date(today.slice(0, 7) + "-01T12:00:00Z");
@@ -212,20 +265,19 @@ export async function listTransactionView(
       const rows = [
         ...files
           .filter((file) => !fileReviewPending(file))
-          .map((file) => fromMatter(file, operations)),
+          .map((file) => fromMatter(file, operations && !exporting)),
         ...manual.map(fromManual).filter((row) => row !== null),
       ].filter((row) => !filter.agent || row.agentId === filter.agent);
       const active = rows.filter((row) => row.status === "under_contract");
-      const range = prefixes[filter.range];
-      const inRange = (row: (typeof rows)[number], prefix: string) =>
-        row.status !== "closed" ||
-        !prefix ||
-        row.actualCloseDate?.startsWith(prefix + "-");
+      const historyPeriod = prefixes[filter.range];
+      const productionPeriod = prefixes[filter.productionRange];
+      const inPeriod = (date: string | null, prefix: string) =>
+        !prefix || Boolean(date?.startsWith(prefix + "-"));
       const closed = rows.filter(
         (row) =>
           row.status === "closed" &&
           row.actualCloseDate &&
-          inRange(row, operations ? range : prefixes.this_year),
+          inPeriod(row.actualCloseDate, productionPeriod),
       );
       const through = addCivilDays(today, 30);
       const search = filter.q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -234,9 +286,16 @@ export async function listTransactionView(
           (filter.status === "all" ||
             (!row.archived && row.status === filter.status)) &&
           (filter.side === "all" || row.side === filter.side) &&
-          inRange(row, range) &&
+          inPeriod(
+            row.status === "closed"
+              ? row.actualCloseDate
+              : row.status === "under_contract"
+                ? row.contractCloseDate
+                : null,
+            historyPeriod,
+          ) &&
           search.every((term) =>
-            [row.property, ...row.clients]
+            [row.property, ...row.clients, ...(operations ? [row.agent] : [])]
               .join(" ")
               .toLowerCase()
               .includes(term),
@@ -244,7 +303,9 @@ export async function listTransactionView(
       );
       const limit = 30;
       return {
-        rows: matched.slice((filter.page - 1) * limit, filter.page * limit),
+        rows: exporting
+          ? matched
+          : matched.slice((filter.page - 1) * limit, filter.page * limit),
         page: filter.page,
         limit,
         total: matched.length,
@@ -261,13 +322,14 @@ export async function listTransactionView(
               row.contractCloseDate <= through,
           ).length,
         },
-        agents: operations
-          ? await tx.rosterAgent.findMany({
-              where: { business: "weatherly", archivedAt: null },
-              select: { id: true, name: true },
-              orderBy: [{ name: "asc" }, { id: "asc" }],
-            })
-          : [],
+        agents:
+          operations && !exporting
+            ? await tx.rosterAgent.findMany({
+                where: { business: "weatherly", archivedAt: null },
+                select: { id: true, name: true },
+                orderBy: [{ name: "asc" }, { id: "asc" }],
+              })
+            : [],
       };
     },
     { isolationLevel: "RepeatableRead" },

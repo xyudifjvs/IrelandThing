@@ -1,6 +1,6 @@
 .overview {
   display: grid;
-  gap: 1.25rem;
+  gap: 1.5rem;
   min-width: 0;
   font-variant-numeric: lining-nums tabular-nums;
 }
@@ -46,14 +46,14 @@
 }
 .metrics {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.9rem;
   margin: 0;
 }
 .metrics div {
   background: #fff;
   border: 1px solid #e4dccf;
-  padding: 1rem;
+  padding: 0.8rem 1rem;
   border-radius: 0.55rem;
   min-width: 0;
 }
@@ -64,11 +64,13 @@
   color: #625648;
 }
 .metrics dd {
-  font-family: var(--weatherly-montserrat), Arial, sans-serif;
-  font-size: clamp(1.35rem, 3vw, 2rem);
-  font-weight: 600;
-  margin: 0.35rem 0 0;
-  overflow-wrap: anywhere;
+  font-family: var(--weatherly-serif), Georgia, serif;
+  font-size: 2.5rem;
+  font-weight: 500;
+  font-variant-numeric: lining-nums;
+  line-height: 1;
+  margin: 0.28rem 0 0;
+  white-space: nowrap;
 }
 .filters {
   display: flex;
@@ -85,7 +87,7 @@
   flex-grow: 1.8;
 }
 .filters input,
-.filters select {
+.overview select {
   min-width: 0;
   width: 100%;
   color: #201d19;
@@ -117,9 +119,9 @@
 .table th {
   background: #f6f2eb;
   color: #625648;
-  font-size: 0.75rem;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
 }
 .table tr:last-child td {
   border-bottom: 0;
@@ -151,7 +153,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.6rem;
-  margin-top: 0.35rem;
 }
 .rowActions button {
   border: 0;
@@ -166,8 +167,14 @@
   margin: 0;
 }
 @media (max-width: 700px) {
-  .metrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .metrics dd {
+    font-size: clamp(1.75rem, 7.5vw, 2.5rem);
+  }
+  .metrics div {
+    padding-inline: 0.65rem;
+  }
+  .filters label:has(input) {
+    flex-basis: 100%;
   }
   .table {
     min-width: 0;
@@ -212,4 +219,96 @@
 }
 .overdue {
   color: #983d26;
+}
+
+.statsSection,
+.history {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.history {
+  border-top: 1px solid #e4dccf;
+  padding-top: 1.25rem;
+}
+.sectionHeading,
+.headingWithNote {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.sectionHeading {
+  justify-content: space-between;
+  align-items: center;
+}
+.sectionTitle {
+  margin: 0;
+  font-family: var(--weatherly-serif), Georgia, serif;
+  font-size: 26px;
+  font-weight: 500;
+}
+.sectionHeading select,
+.viewAgent {
+  width: min(100%, 15rem);
+}
+.viewAgent {
+  display: grid;
+  gap: 0.35rem;
+}
+.viewAgent label {
+  display: grid;
+  gap: 0.3rem;
+}
+.headingWithNote small,
+.viewAgent,
+.viewAgent small,
+.statisticsNote,
+.metrics dt {
+  color: #625648;
+  font-size: 13px;
+}
+.metrics dt {
+  font-family: var(--weatherly-montserrat), Arial, sans-serif;
+  font-weight: 400;
+}
+.statusTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.15rem;
+  border-bottom: 1px solid #e4dccf;
+}
+.statusTabs button {
+  font: inherit;
+  background: transparent;
+  color: #625648;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 0.4rem 0;
+  cursor: pointer;
+}
+.statusTabs [aria-pressed="true"] {
+  color: #201d19;
+  border-bottom-color: currentColor;
+}
+.statisticsNote {
+  margin: 0.25rem 0 0;
+}
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.editorType h2 {
+  font:
+    500 26px var(--weatherly-serif),
+    Georgia,
+    serif;
+}
+.editorType :is(label, legend, small) {
+  font-family: var(--weatherly-montserrat), Arial, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
 }

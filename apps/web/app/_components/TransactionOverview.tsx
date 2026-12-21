@@ -14,6 +14,30 @@ import { CloseOutForm } from "../(workspace)/workspace/_features/transaction-wor
 import s from "./transaction-overview.module.css";
 
 const path = "/api/v1/portfolio/weatherly-operations";
+const periods = [
+  ["this_month", "This month"],
+  ["last_month", "Last month"],
+  ["this_year", "This year"],
+  ["last_year", "Last year"],
+  ["all_time", "All time"],
+] as const;
+const historyStatuses = [
+  ["all", "All files"],
+  ["under_contract", "Under contract"],
+  ["closed", "Closed"],
+] as const;
+const columns = {
+  operations: [
+    "Agent",
+    "Property",
+    "Clients",
+    "Side",
+    "Price",
+    "Close date",
+    "Status",
+  ],
+  agent: ["Property", "Clients", "Side", "Price", "Close date", "Status"],
+};
 const labels: Record<string, string> = {
   under_contract: "Under contract",
   closed: "Closed",
@@ -36,6 +60,7 @@ type Row = {
   contractPrice: number | null;
   finalPrice: number | null;
   manual: { address: HtoAddress; clients: Clients } | null;
+  editorAddress?: HtoAddress | null;
   editorClients?: Clients;
 };
 type View = {
@@ -65,27 +90,33 @@ export function shortCivilDate(value?: string | null) {
   return `${Number(month)}/${Number(day)}/${year.slice(-2)}`;
 }
 
-export function ClosingCell({
-  row,
-}: {
-  row: Pick<
-    Row,
-    "status" | "actualCloseDate" | "contractCloseDate" | "scheduled"
-  >;
-}) {
-  const date =
-    row.status === "closed"
-      ? shortCivilDate(row.actualCloseDate)
-      : row.status === "terminated"
-        ? ""
-        : shortCivilDate(row.contractCloseDate);
+type ClosingRow = Pick<
+  Row,
+  "status" | "actualCloseDate" | "contractCloseDate" | "scheduled"
+>;
+
+function closingText(row: ClosingRow) {
+  if (row.status === "closed") return shortCivilDate(row.actualCloseDate);
+  if (row.status !== "under_contract" || !row.contractCloseDate) return "";
+  return `On or before ${shortCivilDate(row.contractCloseDate)}`;
+}
+
+function previousPriceText(row: Row, amount: number | null) {
+  return row.status === "closed" &&
+    row.contractPrice != null &&
+    amount !== row.contractPrice
+    ? `was ${formatCents(row.contractPrice)}`
+    : "";
+}
+
+function propertyText(row: Row) {
+  return row.property.trim() || "Address unavailable";
+}
+
+export function ClosingCell({ row }: { row: ClosingRow }) {
   return (
     <>
-      {date
-        ? row.status === "under_contract"
-          ? `On or before ${date}`
-          : date
-        : "—"}
+      {closingText(row) || "—"}
       {row.status === "under_contract" && row.scheduled && (
         <small className={s.scheduled}>Scheduled</small>
       )}
@@ -94,31 +125,22 @@ export function ClosingCell({
 }
 
 function download(rows: Row[], operations: boolean) {
-  const headings = operations
-    ? ["Agent", "Clients", "Property", "Side", "Close date", "Price", "Status"]
-    : ["Property", "Clients", "Side", "Status", "Close date", "Price"];
+  const headings = operations ? columns.operations : columns.agent;
   const records = rows.map((row) => {
-    const date =
-      row.status === "closed"
-        ? shortCivilDate(row.actualCloseDate)
-        : row.status === "under_contract" && row.contractCloseDate
-          ? `On or before ${shortCivilDate(row.contractCloseDate)}${row.scheduled ? " · Scheduled" : ""}`
-          : "";
-    const price = row.status === "closed" ? row.finalPrice : row.contractPrice;
-    const priceText = price == null ? "" : formatCents(price);
-    const status = labels[row.status];
-    const side = row.side === "buyer" ? "Buyer" : "Seller";
-    return operations
-      ? [
-          row.agent ?? "",
-          row.clients.join(" & "),
-          row.property,
-          side,
-          date,
-          priceText,
-          status,
-        ]
-      : [row.property, row.clients.join(" & "), side, status, date, priceText];
+    const amount = row.status === "closed" ? row.finalPrice : row.contractPrice;
+    const price = amount == null ? "" : formatCents(amount);
+    const previousPrice = previousPriceText(row, amount);
+    return [
+      ...(operations ? [row.agent ?? ""] : []),
+      propertyText(row),
+      row.clients.join(" & "),
+      row.side === "buyer" ? "Buyer" : "Seller",
+      previousPrice ? price + "\n" + previousPrice : price,
+      [closingText(row), row.scheduled ? "Scheduled" : ""]
+        .filter(Boolean)
+        .join(" · "),
+      labels[row.status],
+    ];
   });
   const csv = [headings, ...records]
     .map((row) =>
@@ -153,7 +175,7 @@ function editRow(row: Row): HtoClosingRow & { finalPrice: number | null } {
     agentName: row.agent,
     clients: row.manual?.clients ?? row.editorClients ?? [],
     propertyAddress: row.property,
-    address: row.manual?.address ?? null,
+    address: row.manual?.address ?? row.editorAddress ?? null,
     side: row.side,
     status:
       row.status === "terminated"
@@ -181,11 +203,14 @@ export function TransactionOverview({
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState({
     status: "all",
-    range: "this_year",
+    range: "all_time",
+    productionRange: "this_year",
     side: "all",
     agent: "",
     page: "1",
   });
+  const [exporting, setExporting] = useState(false);
+  const [downloadError, setDownloadError] = useState("");
   const [editor, setEditor] = useState<Editor | null>(null);
   const [error, setError] = useState("");
   const [loadingEditor, setLoadingEditor] = useState(false);
@@ -198,14 +223,25 @@ export function TransactionOverview({
   }, [draft]);
   const params = new URLSearchParams({ ...filter, q: search });
   if (!filter.agent) params.delete("agent");
-  const view = useLiveData<View>(
-    `${operations ? path : "/api/v1/portfolio/your-transactions"}?${params}`,
-    undefined,
-    true,
-  );
+  const endpoint = operations ? path : "/api/v1/portfolio/your-transactions";
+  const view = useLiveData<View>(`${endpoint}?${params}`, undefined, true);
   const data = view.data;
   const rows = data?.rows ?? [];
   const heading = operations ? "Weatherly Operations" : "Your Transactions";
+  const SectionTitle = operations ? "h2" : "h3";
+  const [lastMetrics, setLastMetrics] = useState<{
+    agent: string;
+    period: string;
+    metrics: View["metrics"];
+  } | null>(null);
+  useEffect(() => {
+    if (data)
+      setLastMetrics({
+        agent: filter.agent,
+        period: filter.productionRange,
+        metrics: data.metrics,
+      });
+  }, [data, filter.agent, filter.productionRange]);
   const apply = (patch: Partial<typeof filter>) =>
     setFilter((current) => ({ ...current, page: "1", ...patch }));
   const done = () => {
@@ -290,23 +326,38 @@ export function TransactionOverview({
     done();
   }
 
-  const metrics = data?.metrics;
-  const tiles = metrics && (
-    <dl className={s.metrics}>
-      {[
-        [operations ? "Closed" : "Closed this year", metrics.closed],
-        ["Closed volume", formatCents(metrics.volume)],
-        ["Under contract", metrics.active],
-        ["Closing in the next 30 days", metrics.closingSoon],
-      ].map(([label, value]) => (
-        <div key={label}>
-          <dt>{label}</dt>
-          <dd>{value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
+  async function downloadMatching() {
+    setDownloadError("");
+    setExporting(true);
+    try {
+      const exportParams = new URLSearchParams(params);
+      exportParams.delete("page");
+      exportParams.set("export", "1");
+      const result = await api<Pick<View, "rows" | "total">>(
+        `${endpoint}?${exportParams}`,
+      );
+      if (result.rows.length !== result.total)
+        throw new Error("The complete export could not be loaded.");
+      download(result.rows, operations);
+    } catch {
+      setDownloadError(
+        "Could not download the matching transactions. Please try again.",
+      );
+    } finally {
+      setExporting(false);
+    }
+  }
 
+  const sameAgentMetrics =
+    view.loading && !view.error && lastMetrics?.agent === filter.agent
+      ? lastMetrics.metrics
+      : undefined;
+  const pipelineMetrics = data?.metrics ?? sameAgentMetrics;
+  const productionMetrics =
+    data?.metrics ??
+    (lastMetrics?.period === filter.productionRange
+      ? sameAgentMetrics
+      : undefined);
   return (
     <section
       id={operations ? undefined : "transactions"}
@@ -317,21 +368,12 @@ export function TransactionOverview({
         {operations ? <h1>{heading}</h1> : <h2>{heading}</h2>}
         <div className={s.actions}>
           {operations ? (
-            <>
-              <button
-                onClick={() => setEditor({ kind: "facts", row: null })}
-                className={s.button}
-              >
-                + Add a row
-              </button>
-              <button
-                className={s.primary}
-                disabled={navigationPending || !rows.length}
-                onClick={() => download(rows, true)}
-              >
-                Download (CSV)
-              </button>
-            </>
+            <button
+              onClick={() => setEditor({ kind: "facts", row: null })}
+              className={s.button}
+            >
+              + Add a row
+            </button>
           ) : (
             <Link className={s.primary} href="/portal/intake">
               New transaction
@@ -339,13 +381,12 @@ export function TransactionOverview({
           )}
         </div>
       </div>
-      {!operations && tiles}
-      <div className={s.filters}>
-        {operations ? (
+      {operations && (
+        <div className={s.viewAgent}>
           <label>
-            Agent
+            View agent
             <select
-              aria-label="Agent"
+              aria-describedby="operations-agent-help"
               value={filter.agent}
               onChange={(event) => apply({ agent: event.target.value })}
             >
@@ -357,38 +398,113 @@ export function TransactionOverview({
               ))}
             </select>
           </label>
-        ) : (
-          <label>
-            Search
-            <input
-              type="search"
-              maxLength={200}
-              placeholder="Address or client name"
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-            />
-          </label>
-        )}
-        <label>
-          Status
+          <small id="operations-agent-help">
+            Changes every section on this page.
+          </small>
+        </div>
+      )}
+      <section className={s.statsSection} aria-label="Current pipeline">
+        <div className={s.sectionHeading}>
+          <div className={s.headingWithNote}>
+            <SectionTitle className={s.sectionTitle}>
+              Current pipeline
+            </SectionTitle>
+            <small>As of today</small>
+          </div>
+        </div>
+        <dl className={s.metrics}>
+          <div>
+            <dt>Under contract</dt>
+            <dd>{pipelineMetrics?.active ?? "—"}</dd>
+          </div>
+          <div>
+            <dt>Closing in the next 30 days</dt>
+            <dd>{pipelineMetrics?.closingSoon ?? "—"}</dd>
+          </div>
+        </dl>
+      </section>
+      <section className={s.statsSection} aria-label="Production overview">
+        <div className={s.sectionHeading}>
+          <SectionTitle className={s.sectionTitle}>
+            Production overview
+          </SectionTitle>
           <select
-            aria-label="Status"
-            value={filter.status}
-            onChange={(event) => apply({ status: event.target.value })}
+            aria-label="Production overview date"
+            value={filter.productionRange}
+            onChange={(event) =>
+              setFilter((current) => ({
+                ...current,
+                productionRange: event.target.value,
+              }))
+            }
           >
-            <option value="all">All statuses</option>
-            {Object.entries(labels).map(([value, label]) => (
+            {periods.map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
               </option>
             ))}
           </select>
-        </label>
-        {!operations && (
+        </div>
+        <dl className={s.metrics}>
+          <div>
+            <dt>Closed transactions</dt>
+            <dd>{productionMetrics?.closed ?? "—"}</dd>
+          </div>
+          <div>
+            <dt>Closed sales volume</dt>
+            <dd>
+              {productionMetrics ? formatCents(productionMetrics.volume) : "—"}
+            </dd>
+          </div>
+        </dl>
+      </section>
+      <section className={s.history} aria-label="Transaction history">
+        <div className={s.sectionHeading}>
+          <SectionTitle className={s.sectionTitle}>
+            Transaction history
+          </SectionTitle>
+          <button
+            className={s.button}
+            disabled={navigationPending || exporting || !data?.total}
+            onClick={() => void downloadMatching()}
+          >
+            {exporting ? "Downloading…" : "Download (CSV)"}
+          </button>
+        </div>
+        <div
+          className={s.statusTabs}
+          role="group"
+          aria-label="Transaction status"
+        >
+          {historyStatuses.map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={filter.status === value}
+              onClick={() => apply({ status: value })}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className={s.filters}>
+          <label>
+            Search
+            <input
+              type="search"
+              maxLength={200}
+              placeholder={
+                operations
+                  ? "Address, client or agent"
+                  : "Address or client name"
+              }
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+            />
+          </label>
           <label>
             Side
             <select
-              aria-label="Side"
               value={filter.side}
               onChange={(event) => apply({ side: event.target.value })}
             >
@@ -397,235 +513,222 @@ export function TransactionOverview({
               <option value="seller">Seller</option>
             </select>
           </label>
-        )}
-        <label>
-          {operations ? "Close date" : "Year"}
-          <select
-            aria-label={operations ? "Close date" : "Year"}
-            value={filter.range}
-            onChange={(event) => apply({ range: event.target.value })}
-          >
-            {operations && (
-              <>
-                <option value="this_month">This month</option>
-                <option value="last_month">Last month</option>
-              </>
-            )}
-            <option value="this_year">This year</option>
-            <option value="last_year">Last year</option>
-            <option value="all_time">All time</option>
-          </select>
-        </label>
-        {!operations && (
-          <button
-            className={s.button}
-            disabled={navigationPending || !rows.length}
-            onClick={() => download(rows, false)}
-          >
-            Download (CSV)
-          </button>
-        )}
-      </div>
-      {operations && tiles}
-      {error && <p role="alert">{error}</p>}
-      {editor?.kind === "facts" && (
-        <ClosingFactsForm
-          weatherly
-          row={editor.row && editRow(editor.row)}
-          agents={(data?.agents ?? []).map((agent) => ({
-            ...agent,
-            active: true,
-          }))}
-          done={done}
-          cancel={() => setEditor(null)}
-        />
-      )}
-      {editor?.kind === "close" && (
-        <CloseOutForm
-          key={editor.row.id}
-          closed={editor.row.status === "closed"}
-          propertyAddress={editor.row.property}
-          initialDate={editor.date}
-          initialPrice={editor.price}
-          cancel={() => setEditor(null)}
-          save={(date, price) => saveClosing(editor, date, price)}
-        />
-      )}
-      {view.error && (
-        <p role="alert">
-          Could not load transactions.{" "}
-          <button className={s.button} onClick={() => void view.refresh()}>
-            Retry
-          </button>
-        </p>
-      )}
-      {view.loading && !data && <p role="status">Loading transactions…</p>}
-      {data && rows.length === 0 && (
-        <p role="status">No transactions match these filters.</p>
-      )}
-      {rows.length > 0 && (
-        <div
-          className={s.tableWrap}
-          tabIndex={0}
-          role="region"
-          aria-label={heading + " table"}
-        >
-          <table className={s.table}>
-            <thead>
-              <tr>
-                {(operations
-                  ? [
-                      "Agent",
-                      "Clients",
-                      "Property",
-                      "Side",
-                      "Close date",
-                      "Price",
-                      "Status",
-                    ]
-                  : [
-                      "Property",
-                      "Clients",
-                      "Side",
-                      "Status",
-                      "Close date",
-                      "Price",
-                      "Open",
-                    ]
-                ).map((label) => (
-                  <th key={label} scope="col">
-                    {label}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => {
-                const property = (
-                  <td data-label="Property">
-                    {row.matterId ? (
-                      <Link href={href(row)}>{row.property}</Link>
-                    ) : (
-                      row.property
-                    )}
-                  </td>
-                );
-                const clients = (
-                  <td data-label="Clients">{row.clients.join(" & ") || "—"}</td>
-                );
-                const side = (
-                  <td data-label="Side">
-                    {row.side === "buyer" ? "Buyer" : "Seller"}
-                  </td>
-                );
-                const status = (
-                  <td data-label="Status">
-                    <span className={s.pill} data-status={row.status}>
-                      {labels[row.status]}
-                    </span>
-                    {operations && (
-                      <div className={s.rowActions}>
-                        <button
-                          onClick={() => setEditor({ kind: "facts", row })}
-                        >
-                          Edit
-                        </button>
-                        {row.status !== "terminated" && (
-                          <button
-                            disabled={loadingEditor}
-                            onClick={() => void openClose(row)}
-                          >
-                            {row.status === "closed"
-                              ? "Edit close date"
-                              : "Close out file"}
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </td>
-                );
-                const date = (
-                  <td data-label="Close date">
-                    <ClosingCell row={row} />
-                  </td>
-                );
-                const amount =
-                  row.status === "closed" ? row.finalPrice : row.contractPrice;
-                const price = (
-                  <td data-label="Price">
-                    {amount == null ? "—" : formatCents(amount)}
-                    {row.status === "closed" &&
-                      row.contractPrice != null &&
-                      amount !== row.contractPrice && (
-                        <small>was {formatCents(row.contractPrice)}</small>
-                      )}
-                  </td>
-                );
-                return (
-                  <tr key={row.id}>
-                    {operations ? (
-                      <>
-                        <td data-label="Agent">{row.agent || "—"}</td>
-                        {clients}
-                        {property}
-                        {side}
-                        {date}
-                        {price}
-                        {status}
-                      </>
-                    ) : (
-                      <>
-                        {property}
-                        {clients}
-                        {side}
-                        {status}
-                        {date}
-                        {price}
-                        <td data-label="Open">
-                          <Link
-                            href={href(row)}
-                            className={s.button}
-                            aria-label={`Open ${row.property}`}
-                          >
-                            Open
-                          </Link>
-                        </td>
-                      </>
-                    )}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <label>
+            Date
+            <select
+              value={filter.range}
+              onChange={(event) => apply({ range: event.target.value })}
+            >
+              {periods.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
-      )}
-      {data && (
-        <div className={s.footer}>
-          <p>Closed files show the final sale price.</p>
-          <div className={s.actions} aria-label="Transaction pages">
-            <span>
-              {data.total ? (data.page - 1) * data.limit + 1 : 0}–
-              {Math.min(data.page * data.limit, data.total)} of {data.total}
-            </span>
-            <button
-              className={s.button}
-              disabled={navigationPending || data.page <= 1}
-              onClick={() => apply({ page: String(data.page - 1) })}
-            >
-              Previous
-            </button>
-            <button
-              className={s.button}
-              disabled={
-                navigationPending || data.page * data.limit >= data.total
-              }
-              onClick={() => apply({ page: String(data.page + 1) })}
-            >
-              Next
-            </button>
+        {downloadError && <p role="alert">{downloadError}</p>}
+        {error && <p role="alert">{error}</p>}
+        {editor?.kind === "facts" && (
+          <div className={s.editorType}>
+            <ClosingFactsForm
+              key={editor.row?.id ?? "new"}
+              weatherly
+              row={editor.row && editRow(editor.row)}
+              agents={(data?.agents ?? []).map((agent) => ({
+                ...agent,
+                active: true,
+              }))}
+              done={done}
+              cancel={() => setEditor(null)}
+            />
           </div>
-        </div>
-      )}
+        )}
+        {editor?.kind === "close" && (
+          <CloseOutForm
+            key={editor.row.id}
+            closed={editor.row.status === "closed"}
+            propertyAddress={editor.row.property}
+            initialDate={editor.date}
+            initialPrice={editor.price}
+            cancel={() => setEditor(null)}
+            save={(date, price) => saveClosing(editor, date, price)}
+          />
+        )}
+        {view.error && (
+          <p role="alert">
+            Could not load transactions.{" "}
+            <button className={s.button} onClick={() => void view.refresh()}>
+              Retry
+            </button>
+          </p>
+        )}
+        {view.loading && !data && <p role="status">Loading transactions…</p>}
+        {data && rows.length === 0 && (
+          <p role="status">No transactions match these filters.</p>
+        )}
+        {rows.length > 0 && (
+          <div
+            className={s.tableWrap}
+            tabIndex={0}
+            role="region"
+            aria-label={heading + " table"}
+          >
+            <table className={s.table}>
+              <thead>
+                <tr>
+                  {[
+                    ...(operations ? columns.operations : columns.agent),
+                    operations ? "Actions" : "Open",
+                  ].map((label) => (
+                    <th key={label} scope="col">
+                      {label === "Actions" ? (
+                        <span className={s.visuallyHidden}>{label}</span>
+                      ) : (
+                        label
+                      )}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => {
+                  const property = (
+                    <td data-label="Property">
+                      {row.matterId ? (
+                        <Link href={href(row)}>{propertyText(row)}</Link>
+                      ) : (
+                        propertyText(row)
+                      )}
+                    </td>
+                  );
+                  const clients = (
+                    <td data-label="Clients">
+                      {row.clients.join(" & ") || "—"}
+                    </td>
+                  );
+                  const side = (
+                    <td data-label="Side">
+                      {row.side === "buyer" ? "Buyer" : "Seller"}
+                    </td>
+                  );
+                  const status = (
+                    <td data-label="Status">
+                      <span className={s.pill} data-status={row.status}>
+                        {labels[row.status]}
+                      </span>
+                    </td>
+                  );
+                  const date = (
+                    <td data-label="Close date">
+                      <ClosingCell row={row} />
+                    </td>
+                  );
+                  const amount =
+                    row.status === "closed"
+                      ? row.finalPrice
+                      : row.contractPrice;
+                  const price = (
+                    <td data-label="Price">
+                      {amount == null ? "—" : formatCents(amount)}
+                      {previousPriceText(row, amount) && (
+                        <small>{previousPriceText(row, amount)}</small>
+                      )}
+                    </td>
+                  );
+                  return (
+                    <tr key={row.id}>
+                      {operations ? (
+                        <>
+                          <td data-label="Agent">{row.agent || "—"}</td>
+                          {property}
+                          {clients}
+                          {side}
+                          {price}
+                          {date}
+                          {status}
+                          <td data-label="Actions">
+                            <div className={s.rowActions}>
+                              <button
+                                onClick={() =>
+                                  setEditor({ kind: "facts", row })
+                                }
+                              >
+                                Edit
+                              </button>
+                              {row.status !== "terminated" && (
+                                <button
+                                  disabled={loadingEditor}
+                                  onClick={() => void openClose(row)}
+                                >
+                                  {row.status === "closed"
+                                    ? "Edit close date"
+                                    : "Close out file"}
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </>
+                      ) : (
+                        <>
+                          {property}
+                          {clients}
+                          {side}
+                          {price}
+                          {date}
+                          {status}
+                          <td data-label="Open">
+                            <Link
+                              href={href(row)}
+                              className={s.button}
+                              aria-label={`Open ${row.property}`}
+                            >
+                              Open
+                            </Link>
+                          </td>
+                        </>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {data && (
+          <div className={s.footer}>
+            <p>Closed files show the final sale price.</p>
+            <div className={s.actions} aria-label="Transaction pages">
+              <span>
+                {data.total ? (data.page - 1) * data.limit + 1 : 0}–
+                {Math.min(data.page * data.limit, data.total)} of {data.total}
+              </span>
+              <button
+                className={s.button}
+                disabled={navigationPending || data.page <= 1}
+                onClick={() => apply({ page: String(data.page - 1) })}
+              >
+                Previous
+              </button>
+              <button
+                className={s.button}
+                disabled={
+                  navigationPending || data.page * data.limit >= data.total
+                }
+                onClick={() => apply({ page: String(data.page + 1) })}
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
+        {!operations && (
+          <p className={s.statisticsNote}>
+            Production statistics reflect transactions coordinated through
+            Weatherly Transaction Co.
+          </p>
+        )}
+      </section>
     </section>
   );
 }

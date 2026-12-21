@@ -274,6 +274,23 @@ it("binds only the invited Weatherly account, preserves file history, and requir
     .expect(200);
 });
 
+it("retains a retired orphan invitation without reviving a roster entry", async () => {
+  const retiredEmail = `retired-${key}@hometeamohio.com`;
+  const invitation = await prisma.invitation.create({
+    data: {
+      email: retiredEmail,
+      role: "agent",
+      invitedById: owner.id,
+      tokenHash: randomUUID(),
+      expiresAt: new Date(Date.now() + 3600000),
+    },
+  });
+  const roster = await request(coordinator).get("/onboarding/roster").expect(200);
+  expect(roster.body.some((row: { email?: string }) => row.email === retiredEmail)).toBe(false);
+  expect(await prisma.invitation.findUnique({ where: { id: invitation.id } }))
+    .toMatchObject({ email: retiredEmail, rosterAgentId: null });
+});
+
 it("preserves distinct website and verified booking events under one email roster", async () => {
   const lead = email("lead");
   const signups = await Promise.all(

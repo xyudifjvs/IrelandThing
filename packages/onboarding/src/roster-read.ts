@@ -142,7 +142,16 @@ async function loadRoster(
       orderBy: [...byNewest],
     }),
     db.invitation.findMany({
-      where: { role: "agent" },
+      where: {
+        role: "agent",
+        // A retired team invite without its roster entry is history. It cannot
+        // represent an agent signing up after the agreement bypass is retired.
+        NOT: {
+          rosterAgentId: null,
+          acceptedAt: null,
+          email: { endsWith: "@hometeamohio.com", mode: "insensitive" },
+        },
+      },
       select: {
         id: true,
         rosterAgentId: true,

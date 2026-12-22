@@ -104,14 +104,10 @@ export function AgentWorkspace() {
     <div className={s.main}>
       <div className={s.intro}>
         <div>
-          <h1>Your files with Ireland</h1>
-          <p>
-            See where each deal stands. Ireland handles the paperwork and
-            emails.
-          </p>
+          <h1>Your Files</h1>
         </div>
         <Link href="/portal/intake" className={s.button}>
-          Submit a new intake
+          New intake
         </Link>
       </div>
       <div className={s.filters}>
